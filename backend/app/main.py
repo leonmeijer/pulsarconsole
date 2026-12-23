@@ -3,20 +3,19 @@
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_client import make_asgi_app
 
+# Import new API v1 router
+from app.api.v1 import router as api_v1_router
 from app.config import settings
-from app.core.indentiadb import Conflict, StoreError
 from app.core.database import init_db
+from app.core.indentiadb import Conflict, StoreError
 from app.core.logging import get_logger, setup_logging
 from app.core.redis import close_redis, init_redis
 from app.middleware import ErrorHandlerMiddleware, RequestLoggingMiddleware
-
-# Import new API v1 router
-from app.api.v1 import router as api_v1_router
 
 # Set up logging
 setup_logging()
@@ -49,8 +48,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if settings.pulsar_auto_provision:
         try:
             from app.core.database import async_session_factory
-            from app.services.environment import EnvironmentService
             from app.models.environment import AuthMode
+            from app.services.environment import EnvironmentService
 
             async with async_session_factory() as session:
                 env_service = EnvironmentService(session)
@@ -140,8 +139,8 @@ async def graph_unavailable(request: Request, exc: StoreError):
 
 if settings.elastic_apm_enabled:
     try:
-        from elasticapm.contrib.starlette import ElasticAPM
         from elasticapm.base import Client
+        from elasticapm.contrib.starlette import ElasticAPM
 
         apm_client = Client(
             {
@@ -185,7 +184,7 @@ async def health_check() -> dict:
 
 # Ready check endpoint (includes dependency checks)
 @app.get("/ready", tags=["health"])
-async def ready_check() -> dict:
+async def ready_check(probe: Response) -> dict[str, object]:
     """Readiness check endpoint with dependency verification."""
     checks = {
         "database": False,
@@ -221,6 +220,10 @@ async def ready_check() -> dict:
     except Exception as e:
         logger.warning("Pulsar health check failed", error=str(e))
 
+    # A missing CE database prevents all Console operations. Keep liveness
+    # independent so a temporary outage does not trigger a restart loop.
+    if not checks["database"]:
+        probe.status_code = 503
     all_healthy = all(checks.values())
     status = "ready" if all_healthy else "degraded"
 

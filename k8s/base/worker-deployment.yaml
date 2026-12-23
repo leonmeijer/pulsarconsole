@@ -24,7 +24,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: worker
-          image: ghcr.io/leonmeijer/pulsar-console-api:latest
+          image: ghcr.io/leonmeijer/pulsar-console-api:v2.0.0
           imagePullPolicy: Always
           command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
           envFrom:
@@ -78,7 +78,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: beat
-          image: ghcr.io/leonmeijer/pulsar-console-api:latest
+          image: ghcr.io/leonmeijer/pulsar-console-api:v2.0.0
           imagePullPolicy: Always
           command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info"]
           envFrom:

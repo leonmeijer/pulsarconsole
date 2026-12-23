@@ -68,7 +68,6 @@ patches:
 # Use production images
 images:
   - name: ghcr.io/leonmeijer/pulsar-console-api
-    newTag: latest
-  - name: ghcr.io/leonmeijer/pulsar-console-frontend
-    newName: ghcr.io/leonmeijer/pulsar-console-ui
-    newTag: latest
+    newTag: v2.0.0
+  - name: ghcr.io/leonmeijer/pulsar-console-ui
+    newTag: v2.0.0

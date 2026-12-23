@@ -23,7 +23,7 @@ spec:
         fsGroup: 101
       containers:
         - name: frontend
-          image: ghcr.io/leonmeijer/pulsar-console-ui:latest
+          image: ghcr.io/leonmeijer/pulsar-console-ui:v2.0.0
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

@@ -1,8 +1,8 @@
 """Statistics collection tasks."""
 
 import asyncio
-from uuid import UUID
 from datetime import datetime, timezone
+from uuid import UUID
 
 from app.core.database import worker_session_factory
 from app.core.events import event_bus

@@ -261,3 +261,16 @@ async def test_namespace_sync_only_replaces_explicit_broker_grants(db_session):
     assert await other.get_console_permissions("public", "one") == {"reader": ["produce"]}
     assert db.find(RolePermission, role_id=db.first(Role, name="superuser", environment_id=a.id).id)
     assert not broker.mock_calls
+
+
+async def test_storage_outage_does_not_fall_back_to_an_empty_database(async_client, monkeypatch):
+    from app.core.indentiadb import IndentiaDB, StoreError
+
+    async def unavailable(*_args):
+        raise StoreError("Test database offline")
+
+    monkeypatch.setattr(IndentiaDB, "select", unavailable)
+    response = await async_client.get("/api/v1/environment/all")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "IndentiaDB unavailable"}
+    assert (await async_client.get("/health")).status_code == 200
