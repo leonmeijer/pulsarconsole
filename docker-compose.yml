@@ -8,37 +8,28 @@
 
 services:
   # ==========================================================================
-  # PostgreSQL Database
-  # ==========================================================================
-  postgres:
-    image: postgres:19-alpine
-    container_name: pulsar-console-postgres
-    command: ["postgres", "-c", "max_connections=200"]
-    environment:
-      POSTGRES_USER: pulsar
-      POSTGRES_PASSWORD: pulsar
-      POSTGRES_DB: pulsar_console
+  # IndentiaDB Community Edition. No external graph access in production.
+  indentiadb:
+    image: ${INDENTIADB_IMAGE:-ghcr.io/indentiaplatform/indentiadb:d4158d123e6e58f2fcc262f6366ffe9a2c65f64f}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:${INDENTIADB_PORT:-7001}:7001"
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - indentiadb_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pulsar -d pulsar_console"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7001/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
     restart: unless-stopped
-    networks:
-      - pulsar-console
+    networks: [storage]
 
   # ==========================================================================
   # Redis Cache
   # ==========================================================================
   redis:
-    image: redis:8-alpine
-    container_name: pulsar-console-redis
+    image: ${REDIS_IMAGE:-redis:8-alpine}
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -54,7 +45,7 @@ services:
   # Optional standalone broker for local development
   # ==========================================================================
   pulsar:
-    image: apachepulsar/pulsar:5.0.2
+    image: ${PULSAR_IMAGE:-apachepulsar/pulsar:5.0.2}
     profiles: [standalone]
     command: ["bin/pulsar", "standalone", "--no-functions-worker", "--no-stream-storage"]
     environment:
@@ -68,45 +59,26 @@ services:
       - pulsar-console
 
   # ==========================================================================
-  # Database Migrations (runs once at startup)
-  # ==========================================================================
-  migrate:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: pulsar-console-migrate
-    entrypoint: ["alembic", "upgrade", "head"]
-    healthcheck:
-      disable: true
-    environment:
-      # Use internal docker network hostname for postgres
-      - DATABASE_URL=postgresql+asyncpg://pulsar:pulsar@postgres:5432/pulsar_console
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - pulsar-console
-    profiles:
-      - full
-
-  # ==========================================================================
   # Pulsar Console API (FastAPI)
   # ==========================================================================
   api:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: pulsar-console-api
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.15-slim}
     entrypoint: []
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "debug"]
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"
     env_file:
       - path: .env
         required: false
     environment:
       # Override with docker-internal hostnames
-      - DATABASE_URL=postgresql+asyncpg://pulsar:pulsar@postgres:5432/pulsar_console
+      - INDENTIADB_URL=http://indentiadb:7001
+      - INDENTIADB_NAMESPACE=${INDENTIADB_NAMESPACE:-pulsar-console}
+      - INDENTIADB_TOKEN
       - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
       - PULSAR_AUTH_TOKEN
       - SECRET_KEY
@@ -117,9 +89,7 @@ services:
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
     depends_on:
-      migrate:
-        condition: service_completed_successfully
-      postgres:
+      indentiadb:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -130,7 +100,9 @@ services:
       retries: 3
     restart: unless-stopped
     networks:
-      - pulsar-console
+      pulsar-console:
+        aliases: [pulsar-console-api]
+      storage: {}
     profiles:
       - full
 
@@ -141,7 +113,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: pulsar-console-worker
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.15-slim}
     entrypoint: []
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info"]
     healthcheck:
@@ -155,7 +128,9 @@ services:
         required: false
     environment:
       # Override with docker-internal hostnames
-      - DATABASE_URL=postgresql+asyncpg://pulsar:pulsar@postgres:5432/pulsar_console
+      - INDENTIADB_URL=http://indentiadb:7001
+      - INDENTIADB_NAMESPACE=${INDENTIADB_NAMESPACE:-pulsar-console}
+      - INDENTIADB_TOKEN
       - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
       - PULSAR_AUTH_TOKEN
       - SECRET_KEY
@@ -166,15 +141,14 @@ services:
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
     depends_on:
-      migrate:
-        condition: service_completed_successfully
-      postgres:
+      indentiadb:
         condition: service_healthy
       redis:
         condition: service_healthy
     restart: unless-stopped
     networks:
       - pulsar-console
+      - storage
     profiles:
       - full
 
@@ -185,7 +159,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: pulsar-console-beat
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.15-slim}
     entrypoint: []
     command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info"]
     healthcheck:
@@ -195,7 +170,9 @@ services:
         required: false
     environment:
       # Override with docker-internal hostnames
-      - DATABASE_URL=postgresql+asyncpg://pulsar:pulsar@postgres:5432/pulsar_console
+      - INDENTIADB_URL=http://indentiadb:7001
+      - INDENTIADB_NAMESPACE=${INDENTIADB_NAMESPACE:-pulsar-console}
+      - INDENTIADB_TOKEN
       - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
       - PULSAR_AUTH_TOKEN
       - SECRET_KEY
@@ -220,9 +197,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.frontend
-    container_name: pulsar-console-frontend
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:26-alpine}
+        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:1.31-alpine}
     ports:
-      - "3000:8080"
+      - "127.0.0.1:3000:8080"
     depends_on:
       - api
     restart: unless-stopped
@@ -232,11 +211,11 @@ services:
       - full
 
 volumes:
-  postgres_data:
+  indentiadb_data:
   pulsar_data:
   redis_data:
 
 networks:
+  storage:
   pulsar-console:
-    name: pulsar-console-network
     driver: bridge

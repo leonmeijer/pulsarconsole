@@ -6,6 +6,9 @@ metadata:
     app.kubernetes.io/name: pulsar-console
     app.kubernetes.io/component: config
 data:
+  INDENTIADB_URL: "http://indentiadb:7001"
+  INDENTIADB_NAMESPACE: "pulsar-console"
+
   # Application
   APP_ENV: "production"
   APP_NAME: "pulsar-console"

@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./run-docker-dev.sh build        - Build all images
-#   ./run-docker-dev.sh start        - Start infrastructure (postgres, redis)
+#   ./run-docker-dev.sh start        - Start infrastructure (indentiadb, redis)
 #   ./run-docker-dev.sh start full   - Start infrastructure + app (api, worker, beat, frontend)
 #   ./run-docker-dev.sh stop         - Stop all containers
 #   ./run-docker-dev.sh logs         - Follow logs
@@ -27,18 +27,16 @@ show_help() {
     echo "  build-frontend     Build frontend image only"
     echo ""
     echo -e "${GREEN}Start Commands:${NC}"
-    echo "  start              Start infrastructure (postgres, redis)"
+    echo "  start              Start infrastructure (indentiadb, redis)"
     echo "  start full         Start infrastructure + full app stack"
     echo "  start api          Start infrastructure + API only"
     echo ""
     echo -e "${BLUE}Management Commands:${NC}"
     echo "  shell              Enter API container shell"
-    echo "  migrate            Run database migrations"
     echo "  logs [service]     Follow logs (default: all)"
     echo "  ps                 Show running containers"
     echo "  stop               Stop all containers"
     echo "  clean              Stop and remove containers, volumes"
-    echo "  reset-db           Drop and recreate the database"
     echo ""
     echo -e "${YELLOW}Testing & Quality:${NC}"
     echo "  test               Run pytest"
@@ -46,7 +44,7 @@ show_help() {
     echo "  format             Auto-format code"
     echo ""
     echo -e "${BLUE}Services:${NC}"
-    echo "  postgres, redis        - Infrastructure (local)"
+    echo "  indentiadb, redis        - Infrastructure (local)"
     echo "  api, worker, beat      - Backend services"
     echo "  frontend               - React frontend"
     echo ""
@@ -57,7 +55,6 @@ show_help() {
     echo "  ./run-docker-dev.sh start            # Start infrastructure only"
     echo "  ./run-docker-dev.sh start full       # Start everything"
     echo "  ./run-docker-dev.sh logs api         # View API logs"
-    echo "  ./run-docker-dev.sh migrate          # Run migrations"
     echo ""
 }
 
@@ -73,7 +70,7 @@ build_all() {
 
 build_backend() {
     echo -e "${GREEN}Building backend image...${NC}"
-    docker compose build api worker beat migrate
+    docker compose build api worker beat
 }
 
 build_frontend() {
@@ -86,15 +83,15 @@ build_frontend() {
 # ============================================================================
 
 start_infra() {
-    echo -e "${GREEN}Starting infrastructure (postgres, redis)...${NC}"
-    docker compose up -d postgres redis
+    echo -e "${GREEN}Starting infrastructure (indentiadb, redis)...${NC}"
+    docker compose up -d indentiadb redis
 
     echo ""
     echo -e "${YELLOW}Waiting for services to be healthy...${NC}"
 
-    # Wait for postgres
-    echo -n "Waiting for PostgreSQL..."
-    until docker compose exec -T postgres pg_isready -U pulsar -d pulsar_console > /dev/null 2>&1; do
+    # Wait for indentiadb
+    echo -n "Waiting for IndentiaDB..."
+    until docker compose exec -T indentiadb curl -fsS http://127.0.0.1:7001/ready > /dev/null 2>&1; do
         echo -n "."
         sleep 1
     done
@@ -112,7 +109,7 @@ start_infra() {
     echo -e "${GREEN}Infrastructure started!${NC}"
     echo ""
     echo -e "${BLUE}Services running:${NC}"
-    echo "  PostgreSQL: localhost:5434"
+    echo "  IndentiaDB: localhost:7001"
     echo "  Redis:      localhost:6379"
     echo ""
 }
@@ -139,7 +136,6 @@ start_api() {
     start_infra
 
     echo -e "${GREEN}Starting API service...${NC}"
-    docker compose --profile full up -d migrate
     docker compose --profile full up -d api
 
     echo ""
@@ -172,15 +168,6 @@ enter_shell() {
     docker compose exec api bash
 }
 
-run_migrate() {
-    echo -e "${GREEN}Running database migrations...${NC}"
-    docker compose up -d postgres
-    echo -e "${YELLOW}Waiting for postgres to be ready...${NC}"
-    sleep 3
-    docker compose --profile full run --rm migrate
-    echo -e "${GREEN}Migrations complete!${NC}"
-}
-
 show_logs() {
     local service=${1:-}
     echo -e "${GREEN}Following logs (Ctrl+C to exit)...${NC}"
@@ -203,13 +190,6 @@ stop_stack() {
 clean_all() {
     echo -e "${RED}Stopping and removing containers, volumes...${NC}"
     docker compose --profile full down -v
-}
-
-reset_db() {
-    echo -e "${YELLOW}Resetting database...${NC}"
-    docker compose exec -T postgres dropdb -U pulsar --if-exists pulsar_console
-    docker compose exec -T postgres createdb -U pulsar pulsar_console
-    echo -e "${GREEN}Database reset! Run migrations:${NC} ./run-docker-dev.sh migrate"
 }
 
 # ============================================================================
@@ -254,9 +234,6 @@ case "${1:-help}" in
     shell)
         enter_shell
         ;;
-    migrate)
-        run_migrate
-        ;;
     logs)
         show_logs "$2"
         ;;
@@ -269,10 +246,6 @@ case "${1:-help}" in
     clean)
         clean_all
         ;;
-    reset-db)
-        reset_db
-        ;;
-
     # Testing & quality
     test)
         run_tests

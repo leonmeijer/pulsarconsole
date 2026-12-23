@@ -3,7 +3,7 @@
 # =============================================================================
 
 .PHONY: help install dev-install lint format test run run-worker run-beat \
-        docker-up docker-down docker-logs migrate migrate-create clean
+        docker-up docker-down docker-logs clean
 
 # Default target
 help:
@@ -25,10 +25,6 @@ help:
 	@echo "  format         Format code"
 	@echo "  test           Run tests"
 	@echo "  test-cov       Run tests with coverage"
-	@echo ""
-	@echo "Database:"
-	@echo "  migrate        Run database migrations"
-	@echo "  migrate-create Create new migration"
 	@echo ""
 	@echo "Docker:"
 	@echo "  docker-up      Start infrastructure services"
@@ -78,31 +74,17 @@ format:
 	cd backend && uv run --locked --extra dev ruff check --fix .
 
 test:
-	cd backend && uv run --locked --extra dev pytest
+	cd backend && TEST_INDENTIADB_URL=$${TEST_INDENTIADB_URL:-http://127.0.0.1:7001} uv run --locked --extra dev pytest
 
 test-cov:
-	cd backend && uv run --locked --extra dev pytest --cov=app --cov-report=html --cov-report=term
-
-# =============================================================================
-# Database
-# =============================================================================
-
-migrate:
-	cd backend && uv run --locked --extra dev alembic upgrade head
-
-migrate-create:
-	@read -p "Migration message: " msg; \
-	cd backend && uv run --locked --extra dev alembic revision --autogenerate -m "$$msg"
-
-migrate-down:
-	cd backend && uv run --locked --extra dev alembic downgrade -1
+	cd backend && TEST_INDENTIADB_URL=$${TEST_INDENTIADB_URL:-http://127.0.0.1:7001} uv run --locked --extra dev pytest --cov=app --cov-report=html --cov-report=term
 
 # =============================================================================
 # Docker
 # =============================================================================
 
 docker-up:
-	docker compose --profile standalone up -d postgres redis pulsar
+	docker compose --profile standalone up -d indentiadb redis pulsar
 
 docker-down:
 	docker compose --profile full --profile standalone down
