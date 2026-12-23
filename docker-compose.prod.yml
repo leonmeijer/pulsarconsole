@@ -23,7 +23,8 @@ services:
     healthcheck:
       disable: true
     environment:
-      - DATABASE_URL=postgresql+asyncpg://pulsar:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}@postgres:5432/pulsar_console
+      - DATABASE_URL=postgresql+asyncpg://pulsar@postgres:5432/pulsar_console
+      - PGPASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,7 +46,8 @@ services:
       - DEBUG=false
       - LOG_LEVEL=INFO
       - LOG_FORMAT=json
-      - DATABASE_URL=postgresql+asyncpg://pulsar:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}@postgres:5432/pulsar_console
+      - DATABASE_URL=postgresql+asyncpg://pulsar@postgres:5432/pulsar_console
+      - PGPASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/1
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-}@redis:6379/2
@@ -100,7 +102,8 @@ services:
       retries: 3
     environment:
       - APP_ENV=production
-      - DATABASE_URL=postgresql+asyncpg://pulsar:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}@postgres:5432/pulsar_console
+      - DATABASE_URL=postgresql+asyncpg://pulsar@postgres:5432/pulsar_console
+      - PGPASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/1
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-}@redis:6379/2
@@ -137,7 +140,8 @@ services:
       disable: true
     environment:
       - APP_ENV=production
-      - DATABASE_URL=postgresql+asyncpg://pulsar:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}@postgres:5432/pulsar_console
+      - DATABASE_URL=postgresql+asyncpg://pulsar@postgres:5432/pulsar_console
+      - PGPASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/1
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-}@redis:6379/2
