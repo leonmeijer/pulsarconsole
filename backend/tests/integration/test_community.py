@@ -67,7 +67,7 @@ async def test_role_replacement_and_cascade(db_session):
             environment_id=a.id,
             issuer_url="https://issuer",
             client_id="x",
-            group_role_mappings={"test": ["a", "b"]},
+            group_role_mappings={"test": "superuser"},
         )
     )
     await db.commit()
@@ -194,3 +194,70 @@ async def test_measurements_and_retention(db_session):
     assert (await stats.cleanup(0))["topic_stats"] == 6
     async with GraphSession() as fresh:
         assert await Measurements(fresh, env.id).latest(TopicStats) == []
+
+
+async def test_partial_import_is_never_served(db_session):
+    from app.core.indentiadb import StoreError
+
+    store = db_session.store
+    marker = store.iri("import")
+    await store.update(f'INSERT DATA {{ GRAPH {marker} {{ {marker} <urn:pc:status> "loading" }} }}')
+    with pytest.raises(StoreError, match="not been verified"):
+        async with GraphSession():
+            pytest.fail("An incomplete namespace was opened")
+
+
+async def test_paged_control_graph_and_revoked_session(db_session):
+    from app.repositories.session import SessionRepository
+
+    db = db_session
+    for i in range(150):
+        db.add(User(email=f"{i}@example.org", subject=str(i), issuer="example", theme_mode=None))
+    user = db.first(User)
+    session = Session(
+        user_id=user.id,
+        access_token_hash="example",
+        expires_at=datetime.now(UTC) + timedelta(days=1),
+    )
+    db.add(session)
+    await db.commit()
+    await db.load()
+    assert len(db.all(User)) == 150
+    assert db.get(User, user.id).theme_mode is None
+    repo = SessionRepository(db)
+    assert await repo.get_valid_session("example")
+    await repo.revoke(session.id)
+    await db.commit()
+    await db.load()
+    assert await repo.get_valid_session("example") is None
+
+
+async def test_namespace_sync_only_replaces_explicit_broker_grants(db_session):
+    from unittest.mock import Mock
+
+    from app.services.pulsar_auth import PulsarAuthService
+    from app.services.rbac_sync import RbacSyncService
+
+    db = db_session
+    a, b = await provision(db), await provision(db, "other")
+    broker = Mock(spec=PulsarAuthService)
+    sync = RbacSyncService(db, broker, a)
+    other = RbacSyncService(db, broker, b)
+    await sync.set_console_permission("public", "one", "reader", ["consume", "produce"])
+    await sync.set_console_permission("public", "two", "reader", ["consume"])
+    await other.set_console_permission("public", "one", "reader", ["produce"])
+    await db.commit()
+    await db.load()
+    assert await sync.get_console_permissions("public", "one") == {"reader": ["consume", "produce"]}
+    await sync.set_console_permission("public", "one", "reader", ["consume"])
+    with pytest.raises(ValueError):
+        await sync.set_console_permission("public", "one", "reader", ["unsupported"])
+    assert await sync.get_console_permissions("public", "one") == {"reader": ["consume"]}
+    await sync.remove_console_permission("public", "one", "reader")
+    await db.commit()
+    await db.load()
+    assert await sync.get_console_permissions("public", "one") == {}
+    assert await sync.get_console_permissions("public", "two") == {"reader": ["consume"]}
+    assert await other.get_console_permissions("public", "one") == {"reader": ["produce"]}
+    assert db.find(RolePermission, role_id=db.first(Role, name="superuser", environment_id=a.id).id)
+    assert not broker.mock_calls

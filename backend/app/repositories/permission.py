@@ -26,7 +26,7 @@ class PermissionRepository(BaseRepository[Permission]):
         return self.find(resource_level=resource_level)
 
     async def get_all_grouped_by_action(self) -> dict[str, list[Permission]]:
-        grouped = {}
+        grouped: dict[str, list[Permission]] = {}
         for p in self.find():
             grouped.setdefault(p.action.value, []).append(p)
         return grouped

@@ -1,5 +1,6 @@
 """Seed data for permissions and default roles."""
 
+from typing import TypedDict
 from uuid import UUID
 
 from app.core.database import GraphSession
@@ -7,8 +8,21 @@ from app.models.permission import Permission, PermissionAction, ResourceLevel
 from app.models.role import Role
 from app.models.role_permission import RolePermission
 
+
+class PermissionDefinition(TypedDict):
+    action: PermissionAction
+    resource_level: ResourceLevel
+    description: str
+
+
+class RoleDefinition(TypedDict):
+    description: str
+    is_system: bool
+    permissions: list[tuple[PermissionAction, ResourceLevel, str]]
+
+
 # Define all available permissions
-PERMISSION_DEFINITIONS = [
+PERMISSION_DEFINITIONS: list[PermissionDefinition] = [
     # Topic-level actions
     {
         "action": PermissionAction.produce,
@@ -104,14 +118,8 @@ PERMISSION_DEFINITIONS = [
 
 
 # Default system roles with their permissions
-# Permission patterns use: action:resource_level:resource_pattern
-# resource_pattern can be:
-#   - None (all resources)
-#   - "*" (all at that level)
-#   - "tenant/*" (all in tenant)
-#   - "tenant/namespace/*" (all in namespace)
-#   - "tenant/namespace/topic" (specific topic)
-DEFAULT_ROLES = {
+# Patterns can grant access to all resources, one tenant, one namespace or one topic.
+DEFAULT_ROLES: dict[str, RoleDefinition] = {
     "superuser": {
         "description": "Full system access - all permissions on all resources",
         "is_system": True,

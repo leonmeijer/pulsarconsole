@@ -6,7 +6,7 @@ import uuid
 from app.models.base import BaseModel
 
 
-class AuthMode(str, enum.Enum):
+class AuthMode(enum.StrEnum):
     """Authentication mode for Pulsar cluster."""
 
     none = "none"
@@ -15,7 +15,7 @@ class AuthMode(str, enum.Enum):
     tls = "tls"
 
 
-class OIDCMode(str, enum.Enum):
+class OIDCMode(enum.StrEnum):
     """OIDC operation mode."""
 
     none = "none"
@@ -23,7 +23,7 @@ class OIDCMode(str, enum.Enum):
     passthrough = "passthrough"
 
 
-class RBACSyncMode(str, enum.Enum):
+class RBACSyncMode(enum.StrEnum):
     """RBAC synchronization mode."""
 
     console_only = "console_only"

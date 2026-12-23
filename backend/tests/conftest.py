@@ -12,7 +12,7 @@ from app.core.database import GraphSession
 from app.main import app
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def isolated_ce(monkeypatch):
     url = os.getenv("TEST_INDENTIADB_URL")
     if not url:
@@ -23,12 +23,12 @@ def isolated_ce(monkeypatch):
 
 
 @pytest_asyncio.fixture
-async def db_session():
+async def db_session(isolated_ce):
     async with GraphSession() as session:
         yield session
 
 
 @pytest_asyncio.fixture
-async def async_client():
+async def async_client(isolated_ce):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client

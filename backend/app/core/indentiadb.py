@@ -54,7 +54,10 @@ class IndentiaDB:
                 },
             )
             response.raise_for_status()
-            return response.json()
+            result = response.json()
+            if not isinstance(result, dict):
+                raise StoreError("Unexpected IndentiaDB response")
+            return result
         except (httpx.HTTPError, ValueError) as exc:
             # Never include the request, response body or credentials in API errors.
             raise StoreError(f"IndentiaDB {operation} failed") from exc

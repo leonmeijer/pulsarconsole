@@ -1,6 +1,6 @@
 """API Token repository for database operations."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from app.core.database import GraphSession
@@ -36,7 +36,7 @@ class ApiTokenRepository(BaseRepository[ApiToken]):
 
     async def update_last_used(self, token_id: UUID) -> ApiToken | None:
         """Update the last used timestamp for a token."""
-        return await self.update(token_id, last_used_at=datetime.now(timezone.utc))
+        return await self.update(token_id, last_used_at=datetime.now(UTC))
 
     async def get_by_prefix(self, user_id: UUID, token_prefix: str) -> list[ApiToken]:
         return self.find(user_id=user_id, token_prefix=token_prefix)

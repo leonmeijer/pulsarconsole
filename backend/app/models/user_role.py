@@ -9,8 +9,9 @@ from app.models.role import Role
 
 
 class UserRole(BaseModel):
-    role: Role | None = Field(default=None, exclude=True)
     """Maps users to roles."""
+
+    role: Role | None = Field(default=None, exclude=True)
     user_id: uuid.UUID
     role_id: uuid.UUID
     assigned_by: uuid.UUID | None = None

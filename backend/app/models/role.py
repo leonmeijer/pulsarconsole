@@ -9,8 +9,9 @@ from app.models.role_permission import RolePermission
 
 
 class Role(BaseModel):
-    role_permissions: list[RolePermission] = Field(default_factory=list, exclude=True)
     """Role definition for RBAC."""
+
+    role_permissions: list[RolePermission] = Field(default_factory=list, exclude=True)
     environment_id: uuid.UUID
     name: str
     description: str | None = None

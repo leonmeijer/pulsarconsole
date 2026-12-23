@@ -1,6 +1,8 @@
 """Aggregation computation tasks."""
 
 import asyncio
+from collections.abc import Coroutine
+from typing import Any, TypedDict
 
 from app.core.database import worker_session_factory
 from app.core.logging import get_logger
@@ -12,7 +14,7 @@ from app.worker.celery_app import celery_app
 logger = get_logger(__name__)
 
 
-def run_async(coro):
+def run_async(coro: Coroutine[Any, Any, int]) -> int:
     """Run async coroutine in sync context."""
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
@@ -23,7 +25,15 @@ def run_async(coro):
         loop.close()
 
 
-async def _compute_aggregations_async():
+class Totals(TypedDict):
+    topic_count: int
+    total_msg_rate_in: float
+    total_msg_rate_out: float
+    total_backlog: int
+    total_storage_size: int
+
+
+async def _compute_aggregations_async() -> int:
     """Compute aggregations from latest topic and subscription stats."""
     async with worker_session_factory() as session:
         measurements = Measurements(session)
@@ -41,7 +51,7 @@ async def _compute_aggregations_async():
             backlog_by_namespace[key] += sub_stat.msg_backlog or 0
 
         # Aggregate by namespace
-        namespace_aggs = {}
+        namespace_aggs: dict[tuple[str, str], Totals] = {}
         for stat in stats_list:
             key = (stat.tenant, stat.namespace)
             if key not in namespace_aggs:
@@ -73,7 +83,7 @@ async def _compute_aggregations_async():
                 }
 
         # Aggregate by tenant
-        tenant_aggs = {}
+        tenant_aggs: dict[str, Totals] = {}
         for (tenant, _namespace), ns_agg in namespace_aggs.items():
             if tenant not in tenant_aggs:
                 tenant_aggs[tenant] = {
@@ -108,8 +118,8 @@ async def _compute_aggregations_async():
         return await measurements.publish(Aggregation, rows)
 
 
-@celery_app.task(bind=True, max_retries=3)
-def compute_aggregations(self):
+@celery_app.task(bind=True, max_retries=3)  # type: ignore[untyped-decorator]
+def compute_aggregations(self: Any) -> dict[str, int]:
     """Compute tenant and namespace aggregations."""
     logger.info("Starting aggregation computation")
     try:

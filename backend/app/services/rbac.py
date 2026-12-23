@@ -541,7 +541,7 @@ class RBACService:
         )
 
         # Collect all permissions from all roles
-        permissions = []
+        effective: list[dict[str, str | None]] = []
         seen = set()
 
         for user_role in user_roles:
@@ -554,14 +554,14 @@ class RBACService:
                     key = (perm.action.value, perm.resource_level.value, rp.resource_pattern)
                     if key not in seen:
                         seen.add(key)
-                        permissions.append({
+                        effective.append({
                             "action": perm.action.value,
                             "resource_level": perm.resource_level.value,
                             "resource_pattern": rp.resource_pattern,
                             "source": f"role:{role.name}" if role else "unknown",
                         })
 
-        return permissions
+        return effective
 
     # =========================================================================
     # User Management

@@ -1,6 +1,7 @@
 """Statistics collection tasks."""
 
 import asyncio
+from uuid import UUID
 from datetime import datetime, timezone
 
 from app.core.database import worker_session_factory
@@ -27,7 +28,7 @@ def run_async(coro):
         loop.close()
 
 
-async def _get_pulsar_client() -> tuple[PulsarAdminService, str] | tuple[None, None]:
+async def _get_pulsar_client() -> tuple[PulsarAdminService, UUID] | tuple[None, None]:
     """Get Pulsar client and environment ID from environment configuration."""
     async with worker_session_factory() as session:
         env_repo = EnvironmentRepository(session)
@@ -35,13 +36,13 @@ async def _get_pulsar_client() -> tuple[PulsarAdminService, str] | tuple[None, N
         if not env:
             return None, None
         token = env_repo.get_decrypted_token(env)
-        return PulsarAdminService(admin_url=env.admin_url, auth_token=token), str(env.id)
+        return PulsarAdminService(admin_url=env.admin_url, auth_token=token), env.id
 
 
 async def _collect_topic_stats_async():
     """Async implementation of topic stats collection."""
     client, env_id = await _get_pulsar_client()
-    if client is None:
+    if client is None or env_id is None:
         logger.warning("No environment configured, skipping topic stats collection")
         return 0
 
@@ -119,7 +120,7 @@ async def _collect_topic_stats_async():
 async def _collect_subscription_stats_async():
     """Async implementation of subscription stats collection."""
     client, env_id = await _get_pulsar_client()
-    if client is None:
+    if client is None or env_id is None:
         logger.warning("No environment configured, skipping subscription stats collection")
         return 0
 
@@ -179,7 +180,7 @@ async def _collect_subscription_stats_async():
 async def _collect_broker_stats_async():
     """Async implementation of broker stats collection."""
     client, env_id = await _get_pulsar_client()
-    if client is None:
+    if client is None or env_id is None:
         logger.warning("No environment configured, skipping broker stats collection")
         return 0
 

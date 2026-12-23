@@ -15,6 +15,8 @@ from app.services.pulsar_admin import PulsarAdminService
 
 logger = get_logger(__name__)
 
+NAMESPACE_ACTIONS = frozenset({"produce", "consume", "functions", "packages", "sinks", "sources"})
+
 
 @dataclass
 class AuthValidationResult:
@@ -205,7 +207,7 @@ class PulsarAuthService:
             role: Role to grant permissions to
             actions: List of actions (produce, consume, functions, packages, sinks, sources)
         """
-        valid_actions = {"produce", "consume", "functions", "packages", "sinks", "sources"}
+        valid_actions = NAMESPACE_ACTIONS
         invalid = set(actions) - valid_actions
         if invalid:
             raise ValueError(f"Invalid actions: {invalid}. Valid: {valid_actions}")

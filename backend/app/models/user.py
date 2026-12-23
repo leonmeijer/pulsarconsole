@@ -9,8 +9,9 @@ from app.models.user_role import UserRole
 
 
 class User(BaseModel):
-    user_roles: list[UserRole] = Field(default_factory=list, exclude=True)
     """User model for OIDC authenticated users."""
+
+    user_roles: list[UserRole] = Field(default_factory=list, exclude=True)
     email: str
     subject: str
     issuer: str

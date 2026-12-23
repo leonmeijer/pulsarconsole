@@ -5,7 +5,7 @@ import enum
 from app.models.base import BaseModel
 
 
-class PermissionAction(str, enum.Enum):
+class PermissionAction(enum.StrEnum):
     """Available permission actions (Pulsar operations)."""
 
     produce = "produce"
@@ -19,7 +19,7 @@ class PermissionAction(str, enum.Enum):
     write = "write"
 
 
-class ResourceLevel(str, enum.Enum):
+class ResourceLevel(enum.StrEnum):
     """Resource levels for permissions."""
 
     cluster = "cluster"

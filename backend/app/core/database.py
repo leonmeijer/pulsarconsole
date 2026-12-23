@@ -5,9 +5,9 @@ single conditional SPARQL update. Measurements and audit never enter that read.
 """
 
 import json
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from datetime import UTC, datetime
-from typing import TypeVar
+from typing import Any, Self, TypeVar, cast
 from uuid import UUID, uuid4
 
 from app.core.indentiadb import Conflict, IndentiaDB, StoreError, literal
@@ -29,7 +29,8 @@ from app.models import (
 )
 
 T = TypeVar("T", bound=BaseModel)
-CONTROL = (
+type Snapshot = dict[tuple[type[BaseModel], UUID], dict[str, Any]]
+CONTROL: tuple[type[BaseModel], ...] = (
     Environment,
     User,
     Role,
@@ -44,7 +45,7 @@ CONTROL = (
     NotificationDelivery,
 )
 KINDS = {model.__name__: model for model in CONTROL}
-REFERENCES = {
+REFERENCES: dict[str, type[BaseModel]] = {
     "user_id": User,
     "assigned_by": User,
     "created_by_id": User,
@@ -54,7 +55,7 @@ REFERENCES = {
     "notification_id": Notification,
     "channel_id": NotificationChannel,
 }
-UNIQUE = {
+UNIQUE: dict[type[BaseModel], list[tuple[str, ...]]] = {
     Environment: [("name",)],
     User: [("email",), ("issuer", "subject")],
     Role: [("environment_id", "name")],
@@ -75,27 +76,35 @@ class GraphSession:
     def __init__(self) -> None:
         self.store = IndentiaDB()
         self.graph = self.store.iri("control")
-        self.records = {model: {} for model in CONTROL}
+        self.records: dict[type[BaseModel], dict[UUID, BaseModel]] = {
+            model: {} for model in CONTROL
+        }
         self.audit: list[AuditEvent] = []
-        self.original = {}
-        self.revision = None
-        self.stats_cache = {}
+        self.original: Snapshot = {}
+        self.revision: str | None = None
+        self.stats_cache: dict[str, Sequence[BaseModel]] = {}
 
-    async def __aenter__(self):
+    async def __aenter__(self) -> Self:
         try:
+            marker = self.store.iri("import")
+            status = await self.store.select(
+                f"SELECT ?state WHERE {{ GRAPH {marker} {{ {marker} <urn:pc:status> ?state }} }}"
+            )
+            if status and status != [{"state": "verified"}]:
+                raise StoreError("Offline import has not been verified")
             await self.load()
         except BaseException:
             await self.close()
             raise
         return self
 
-    async def __aexit__(self, *args):
+    async def __aexit__(self, *args: object) -> None:
         await self.close()
 
-    async def close(self):
+    async def close(self) -> None:
         await self.store.client.aclose()
 
-    async def current_revision(self):
+    async def current_revision(self) -> str | None:
         rows = await self.store.select(
             f"SELECT ?r WHERE {{ GRAPH {self.graph} {{ {self.graph} {REVISION} ?r }} }}"
         )
@@ -103,18 +112,18 @@ class GraphSession:
             raise StoreError("Ambiguous control graph revision")
         return str(UUID(rows[0]["r"])) if rows else None
 
-    async def load(self):
+    async def load(self) -> None:
         for _ in range(3):
             revision = await self.current_revision()
-            values = {}
+            values: Snapshot = {}
             query = (
                 f"SELECT ?s ?p ?o WHERE {{ GRAPH {self.graph} {{ ?s ?p ?o }} }} ORDER BY ?s ?p ?o"
             )
             async for row in self.store.pages(query):
                 if row["p"] == REVISION[1:-1]:
                     continue
-                kind, identifier = row["s"].removeprefix(self.store.prefix).split(":")
-                key = (KINDS[kind], UUID(identifier))
+                kind, raw_id = row["s"].removeprefix(self.store.prefix).split(":")
+                key = (KINDS[kind], UUID(raw_id))
                 field = row["p"].removeprefix(FIELD)
                 obj = row["o"]
                 fields = values.setdefault(key, {})
@@ -140,18 +149,18 @@ class GraphSession:
         self.stats_cache.clear()
 
     def all(self, model: type[T]) -> list[T]:
-        return list(self.records[model].values())
+        return cast("list[T]", list(self.records[model].values()))
 
-    def find(self, model: type[T], **fields) -> list[T]:
+    def find(self, model: type[T], **fields: object) -> list[T]:
         return [r for r in self.all(model) if all(getattr(r, k) == v for k, v in fields.items())]
 
-    def first(self, model: type[T], **fields) -> T | None:
+    def first(self, model: type[T], **fields: object) -> T | None:
         return next(iter(self.find(model, **fields)), None)
 
     def get(self, model: type[T], identifier: UUID) -> T | None:
-        return self.records[model].get(UUID(str(identifier)))
+        return cast("T | None", self.records[model].get(UUID(str(identifier))))
 
-    def add(self, row: BaseModel):
+    def add(self, row: BaseModel) -> None:
         if isinstance(row, AuditEvent):
             self.audit.append(row)
             return
@@ -160,7 +169,7 @@ class GraphSession:
             raise Conflict("Duplicate resource ID")
         records[row.id] = row
 
-    async def delete(self, row: BaseModel):
+    async def delete(self, row: BaseModel) -> None:
         self.records[type(row)].pop(row.id, None)
         for field, target in REFERENCES.items():
             if type(row) is not target:
@@ -174,12 +183,12 @@ class GraphSession:
                     else:
                         await self.delete(child)
 
-    async def remove(self, rows):
+    async def remove(self, rows: Sequence[BaseModel]) -> int:
         for row in rows:
             await self.delete(row)
         return len(rows)
 
-    async def flush(self):
+    async def flush(self) -> None:
         """Check constraints in memory before submitting the atomic graph delta."""
         if len(self.find(Environment, is_active=True)) > 1:
             raise Conflict("Multiple active environments")
@@ -194,14 +203,18 @@ class GraphSession:
                     if value is not None and value not in self.records[REFERENCES[field]]:
                         raise Conflict(f"Missing reference {model.__name__}.{field}")
 
-    def snapshot(self):
+    def snapshot(self) -> Snapshot:
         return {
-            (model, row.id): row.model_dump(mode="json", exclude_none=True, exclude={"id"})
+            (model, row.id): {
+                field: value
+                for field, value in row.model_dump(mode="json", exclude={"id"}).items()
+                if value is not None or model.model_fields[field].default is not None
+            }
             for model in CONTROL
             for row in self.all(model)
         }
 
-    def triples(self, snapshot):
+    def triples(self, snapshot: Snapshot) -> set[str]:
         result = set()
         for (model, identifier), fields in snapshot.items():
             subject = self.store.iri(f"{model.__name__}:{identifier}")
@@ -215,7 +228,7 @@ class GraphSession:
                 result.add(f"{subject} <{FIELD}{field}> {obj} .")
         return result
 
-    async def commit(self):
+    async def commit(self) -> None:
         state = self.snapshot()
         if state == self.original and not self.audit:
             return
@@ -254,7 +267,7 @@ class GraphSession:
         self.original = state
         self.audit.clear()
 
-    async def rollback(self):
+    async def rollback(self) -> None:
         await self.load()
 
 
@@ -262,7 +275,7 @@ async_session_factory = GraphSession
 worker_session_factory = GraphSession
 
 
-async def init_db():
+async def init_db() -> None:
     async with GraphSession() as session:
         await session.flush()
 

@@ -1,6 +1,6 @@
 """User repository for database operations."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from app.core.database import GraphSession
@@ -38,7 +38,7 @@ class UserRepository(BaseRepository[User]):
 
     async def update_last_login(self, user_id: UUID) -> User | None:
         """Update user's last login timestamp."""
-        return await self.update(user_id, last_login_at=datetime.now(timezone.utc))
+        return await self.update(user_id, last_login_at=datetime.now(UTC))
 
     async def deactivate(self, user_id: UUID) -> User | None:
         """Deactivate a user."""
@@ -83,7 +83,7 @@ class UserRepository(BaseRepository[User]):
                 user.display_name = display_name
             if avatar_url:
                 user.avatar_url = avatar_url
-            user.last_login_at = datetime.now(timezone.utc)
+            user.last_login_at = datetime.now(UTC)
             await self.session.flush()
             return user, False, False
 
@@ -99,7 +99,7 @@ class UserRepository(BaseRepository[User]):
             email=email,
             display_name=display_name,
             avatar_url=avatar_url,
-            last_login_at=datetime.now(timezone.utc),
+            last_login_at=datetime.now(UTC),
             is_global_admin=is_first_user,
         )
         return user, True, is_first_user

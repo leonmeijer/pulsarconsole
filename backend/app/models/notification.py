@@ -1,11 +1,12 @@
 """Notification model for alerts and warnings."""
 
-from enum import Enum
+from enum import StrEnum
+from typing import Any
 
 from app.models.base import BaseModel
 
 
-class NotificationType(str, Enum):
+class NotificationType(StrEnum):
     """Types of notifications."""
 
     CONSUMER_DISCONNECT = "consumer_disconnect"
@@ -16,7 +17,7 @@ class NotificationType(str, Enum):
     INFO = "info"
 
 
-class NotificationSeverity(str, Enum):
+class NotificationSeverity(StrEnum):
     """Severity levels for notifications."""
 
     INFO = "info"
@@ -33,7 +34,7 @@ class Notification(BaseModel):
     message: str
     resource_type: str | None = None
     resource_id: str | None = None
-    extra_data: dict | None = None
+    extra_data: dict[str, Any] | None = None
     is_read: bool = False
     is_dismissed: bool = False
 

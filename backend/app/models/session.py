@@ -1,7 +1,7 @@
 """Session model for user authentication sessions."""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from app.models.base import BaseModel
 
@@ -23,9 +23,8 @@ class Session(BaseModel):
     @property
     def is_expired(self) -> bool:
         """Check if session has expired."""
-        from datetime import timezone
 
-        return datetime.now(timezone.utc) > self.expires_at
+        return datetime.now(UTC) > self.expires_at
 
     @property
     def is_valid(self) -> bool:

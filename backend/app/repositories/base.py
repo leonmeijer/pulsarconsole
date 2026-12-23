@@ -1,23 +1,21 @@
 """Common operations on typed graph resources."""
 
-from typing import Any, Generic, TypeVar
+from typing import Any
 from uuid import UUID
 
 from app.core.database import GraphSession
 from app.models.base import BaseModel
 
-ModelT = TypeVar("ModelT", bound=BaseModel)
 
-
-class BaseRepository(Generic[ModelT]):
+class BaseRepository[ModelT: BaseModel]:
     def __init__(self, model: type[ModelT], session: GraphSession):
         self.model = model
         self.session = session
 
-    def find(self, **criteria) -> list[ModelT]:
+    def find(self, **criteria: object) -> list[ModelT]:
         return self.session.find(self.model, **criteria)
 
-    def first(self, **criteria) -> ModelT | None:
+    def first(self, **criteria: object) -> ModelT | None:
         return self.session.first(self.model, **criteria)
 
     async def get_by_id(self, id: UUID) -> ModelT | None:

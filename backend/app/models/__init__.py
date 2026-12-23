@@ -19,37 +19,37 @@ from app.models.user import User
 from app.models.user_role import UserRole
 
 __all__ = [
-    # Base
-    "BaseModel",
-    # Environment
-    "Environment",
-    "AuthMode",
-    "OIDCMode",
-    "RBACSyncMode",
+    "Aggregation",
+    "ApiToken",
     # Audit
     "AuditEvent",
-    # Stats
-    "TopicStats",
-    "SubscriptionStats",
+    "AuthMode",
+    # Base
+    "BaseModel",
     "BrokerStats",
-    "Aggregation",
-    # Auth & RBAC
-    "User",
-    "Session",
-    "Role",
-    "Permission",
-    "PermissionAction",
-    "ResourceLevel",
-    "RolePermission",
-    "UserRole",
-    "ApiToken",
-    "OIDCProvider",
+    "ChannelType",
+    "DeliveryStatus",
+    # Environment
+    "Environment",
     # Notifications
     "Notification",
-    "NotificationType",
-    "NotificationSeverity",
     "NotificationChannel",
-    "ChannelType",
     "NotificationDelivery",
-    "DeliveryStatus",
+    "NotificationSeverity",
+    "NotificationType",
+    "OIDCMode",
+    "OIDCProvider",
+    "Permission",
+    "PermissionAction",
+    "RBACSyncMode",
+    "ResourceLevel",
+    "Role",
+    "RolePermission",
+    "Session",
+    "SubscriptionStats",
+    # Stats
+    "TopicStats",
+    # Auth & RBAC
+    "User",
+    "UserRole",
 ]

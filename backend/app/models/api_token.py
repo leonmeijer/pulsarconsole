@@ -1,7 +1,7 @@
 """API Token model for programmatic access."""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from app.models.base import BaseModel
 
@@ -26,9 +26,8 @@ class ApiToken(BaseModel):
         """Check if token has expired."""
         if self.expires_at is None:
             return False
-        from datetime import timezone
 
-        return datetime.now(timezone.utc) > self.expires_at
+        return datetime.now(UTC) > self.expires_at
 
     @property
     def is_valid(self) -> bool:

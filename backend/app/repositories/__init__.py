@@ -20,20 +20,20 @@ from app.repositories.user import UserRepository
 from app.repositories.user_role import UserRoleRepository
 
 __all__ = [
-    "BaseRepository",
-    "EnvironmentRepository",
-    "AuditRepository",
-    "TopicStatsRepository",
-    "SubscriptionStatsRepository",
-    "BrokerStatsRepository",
     "AggregationRepository",
-    # Auth & RBAC
-    "UserRepository",
-    "SessionRepository",
-    "RoleRepository",
+    "ApiTokenRepository",
+    "AuditRepository",
+    "BaseRepository",
+    "BrokerStatsRepository",
+    "EnvironmentRepository",
+    "OIDCProviderRepository",
     "PermissionRepository",
     "RolePermissionRepository",
+    "RoleRepository",
+    "SessionRepository",
+    "SubscriptionStatsRepository",
+    "TopicStatsRepository",
+    # Auth & RBAC
+    "UserRepository",
     "UserRoleRepository",
-    "ApiTokenRepository",
-    "OIDCProviderRepository",
 ]

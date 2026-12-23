@@ -1,6 +1,7 @@
 """Append individual audit records, indexed by time, actor, action and target."""
 
 from datetime import UTC, datetime
+from typing import Any, Literal
 from uuid import UUID
 
 from app.core.database import GraphSession
@@ -19,7 +20,7 @@ def event_triples(store: IndentiaDB, event: AuditEvent) -> str:
         "action": event.action,
         "resource_type": event.resource_type,
         "resource_id": event.resource_id,
-        "user_id": str((event.request_params or {}).get("user_id", "")),
+        "user_id": str(event.user_id or (event.request_params or {}).get("user_id", "")),
         "event": event.model_dump_json(),
     }
     return " ".join(
@@ -35,8 +36,14 @@ class AuditRepository(BaseRepository[AuditEvent]):
         self.graph = self.store.iri("audit")
 
     async def create_event(
-        self, action, resource_type, resource_id, status, request_params=None, error_message=None
-    ):
+        self,
+        action: str,
+        resource_type: str,
+        resource_id: str,
+        status: str,
+        request_params: dict[str, Any] | None = None,
+        error_message: str | None = None,
+    ) -> AuditEvent:
         return await self.create(
             action=action,
             resource_type=resource_type,
@@ -48,13 +55,13 @@ class AuditRepository(BaseRepository[AuditEvent]):
 
     def where(
         self,
-        start_time=None,
-        end_time=None,
-        resource_type=None,
-        action=None,
-        resource_id=None,
-        user_id=None,
-    ):
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
+        resource_type: str | None = None,
+        action: str | None = None,
+        resource_id: str | None = None,
+        user_id: str | None = None,
+    ) -> str:
         patterns = ["?s <urn:pc:time> ?t ."]
         for field, value in (
             ("resource_type", resource_type),
@@ -66,12 +73,12 @@ class AuditRepository(BaseRepository[AuditEvent]):
                 patterns.append(
                     f"?s <urn:pc:{field}> {literal(str(getattr(value, 'value', value)))} ."
                 )
-        for op, value in ((">=", start_time), ("<=", end_time)):
-            if value:
-                patterns.append(f"FILTER (?t {op} {literal(stamp(value))})")
+        for op, boundary in ((">=", start_time), ("<=", end_time)):
+            if boundary:
+                patterns.append(f"FILTER (?t {op} {literal(stamp(boundary))})")
         return " ".join(patterns)
 
-    async def get_by_id(self, id: UUID):
+    async def get_by_id(self, id: UUID) -> AuditEvent | None:
         subject = self.store.iri(f"AuditEvent:{UUID(str(id))}")
         rows = await self.store.select(
             f"SELECT ?event WHERE {{ GRAPH {self.graph} {{ {subject} <urn:pc:event> ?event }} }}"
@@ -80,15 +87,15 @@ class AuditRepository(BaseRepository[AuditEvent]):
 
     async def get_events(
         self,
-        action=None,
-        resource_type=None,
-        resource_id=None,
-        user_id=None,
-        start_time=None,
-        end_time=None,
-        limit=100,
-        offset=0,
-    ):
+        action: str | None = None,
+        resource_type: str | None = None,
+        resource_id: str | None = None,
+        user_id: str | None = None,
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[AuditEvent]:
         conditions = self.where(start_time, end_time, resource_type, action, resource_id, user_id)
         rows = await self.store.select(
             f"SELECT ?event ?t ?s WHERE {{ GRAPH {self.graph} {{ ?s <urn:pc:event> ?event . {conditions} }} }} ORDER BY DESC(?t) ?s LIMIT {int(limit)} OFFSET {int(offset)}"
@@ -97,44 +104,61 @@ class AuditRepository(BaseRepository[AuditEvent]):
 
     async def query_events(
         self,
-        start_time=None,
-        end_time=None,
-        resource_type=None,
-        action=None,
-        resource_id=None,
-        skip=0,
-        limit=100,
-    ):
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
+        resource_type: str | None = None,
+        action: str | None = None,
+        resource_id: str | None = None,
+        skip: int = 0,
+        limit: int = 100,
+    ) -> list[AuditEvent]:
         return await self.get_events(
             action, resource_type, resource_id, None, start_time, end_time, limit, skip
         )
 
-    async def count_events(self, start_time=None, end_time=None, resource_type=None, action=None):
+    async def count_events(
+        self,
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
+        resource_type: str | None = None,
+        action: str | None = None,
+    ) -> int:
         conditions = self.where(start_time, end_time, resource_type, action)
         rows = await self.store.select(
             f"SELECT (COUNT(?s) AS ?n) WHERE {{ GRAPH {self.graph} {{ {conditions} }} }}"
         )
         return int(rows[0]["n"]) if rows else 0
 
-    async def get_recent_by_resource(self, resource_type, resource_id, limit=10):
+    async def get_recent_by_resource(
+        self, resource_type: str, resource_id: str, limit: int = 10
+    ) -> list[AuditEvent]:
         return await self.get_events(
             resource_type=resource_type, resource_id=resource_id, limit=limit
         )
 
-    async def grouped(self, field, start_time, end_time):
+    async def grouped(
+        self,
+        field: Literal["action", "resource_type"],
+        start_time: datetime | None,
+        end_time: datetime | None,
+    ) -> dict[str, int]:
         conditions = self.where(start_time, end_time)
         rows = await self.store.select(
             f"SELECT ?key (COUNT(?s) AS ?n) WHERE {{ GRAPH {self.graph} {{ ?s <urn:pc:{field}> ?key . {conditions} }} }} GROUP BY ?key"
         )
         return {r["key"]: int(r["n"]) for r in rows}
 
-    async def count_by_action(self, start_time=None, end_time=None):
+    async def count_by_action(
+        self, start_time: datetime | None = None, end_time: datetime | None = None
+    ) -> dict[str, int]:
         return await self.grouped("action", start_time, end_time)
 
-    async def count_by_resource(self, start_time=None, end_time=None):
+    async def count_by_resource(
+        self, start_time: datetime | None = None, end_time: datetime | None = None
+    ) -> dict[str, int]:
         return await self.grouped("resource_type", start_time, end_time)
 
-    async def delete_before(self, cutoff):
+    async def delete_before(self, cutoff: datetime) -> int:
         removed = await self.store.update(f"""DELETE {{ GRAPH {self.graph} {{ ?s ?p ?o }} }}
         WHERE {{ GRAPH {self.graph} {{ ?s <urn:pc:time> ?t . ?s ?p ?o . FILTER (?t < {literal(stamp(cutoff))}) }} }}""")
         return removed // 6
