@@ -132,9 +132,8 @@ describe('DashboardPage', () => {
 
         await waitFor(() => {
             expect(screen.getByText('Message Rate')).toBeInTheDocument();
+            expect(screen.getByText('Broker Resource Usage')).toBeInTheDocument();
         });
-
-        expect(screen.getByText('Broker Resource Usage')).toBeInTheDocument();
     });
 
     it('handles refresh button click', async () => {
