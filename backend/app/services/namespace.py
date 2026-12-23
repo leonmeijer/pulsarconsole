@@ -3,7 +3,7 @@
 import re
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.core.exceptions import DependencyError, NotFoundError, ValidationError
 from app.core.logging import get_logger
@@ -23,14 +23,14 @@ class NamespaceService:
 
     def __init__(
         self,
-        session: AsyncSession,
+        session: GraphSession,
         pulsar_client: PulsarAdminService,
         cache: CacheService,
     ) -> None:
         self.session = session
         self.pulsar = pulsar_client
         self.cache = cache
-        self.aggregation_repo = AggregationRepository(session)
+        self.aggregation_repo = AggregationRepository(session, pulsar_client.environment_id)
 
     def validate_namespace_name(self, name: str) -> None:
         """Validate namespace name according to Pulsar naming rules."""

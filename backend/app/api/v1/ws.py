@@ -5,7 +5,7 @@ import json
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.api.deps import get_db
 from app.core.events import EVENTS_CHANNEL, event_bus
@@ -20,7 +20,7 @@ logger = get_logger(__name__)
 async def websocket_endpoint(
     websocket: WebSocket,
     token: Optional[str] = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db: GraphSession = Depends(get_db,scope="function"),
 ):
     """
     WebSocket endpoint for receiving real-time system events.

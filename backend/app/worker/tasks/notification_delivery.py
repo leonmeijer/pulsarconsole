@@ -7,6 +7,7 @@ from celery import shared_task
 
 from app.core.database import worker_session_factory
 from app.core.logging import get_logger
+from app.models.notification_delivery import DeliveryStatus, NotificationDelivery
 from app.repositories.notification import NotificationRepository
 from app.repositories.notification_channel import NotificationChannelRepository
 from app.repositories.notification_delivery import NotificationDeliveryRepository
@@ -51,6 +52,14 @@ async def _deliver_notification_async(
                 logger.error("Channel not found", channel_id=channel_id)
                 return {"success": False, "error": "Channel not found"}
 
+            record = session.get(NotificationDelivery, UUID(delivery_id))
+            if not record or (record.notification_id, record.channel_id) != (
+                notification.id,
+                channel.id,
+            ):
+                return {"success": False, "error": "Delivery not found"}
+            if record.status == DeliveryStatus.SENT.value:
+                return {"success": True, "error": None}
             # Get decrypted config
             config = channel_service.get_decrypted_config(channel)
 
@@ -178,40 +187,23 @@ async def _dispatch_to_channels_async(notification_id: str) -> int:
                 )
                 return 0
 
-            # Create delivery records and dispatch tasks
-            count = 0
+            deliveries = []
             for channel in channels:
-                try:
-                    delivery = await channel_service.create_delivery_record(
-                        notification_id=notification.id,
-                        channel_id=channel.id,
+                if session.first(
+                    NotificationDelivery, notification_id=notification.id, channel_id=channel.id
+                ):
+                    continue
+                deliveries.append(
+                    await channel_service.create_delivery_record(
+                        notification_id=notification.id, channel_id=channel.id
                     )
-                    await session.flush()
-
-                    # Dispatch Celery task
-                    deliver_notification.delay(
-                        str(notification.id),
-                        str(channel.id),
-                        str(delivery.id),
-                    )
-                    count += 1
-
-                    logger.debug(
-                        "Queued notification delivery",
-                        notification_id=notification_id,
-                        channel=channel.name,
-                        delivery_id=str(delivery.id),
-                    )
-                except Exception as e:
-                    logger.error(
-                        "Failed to queue delivery for channel",
-                        notification_id=notification_id,
-                        channel=channel.name,
-                        error=str(e),
-                    )
-
+                )
             await session.commit()
-            return count
+            for delivery in deliveries:
+                deliver_notification.delay(
+                    str(notification.id), str(delivery.channel_id), str(delivery.id)
+                )
+            return len(deliveries)
 
         except Exception as e:
             logger.error(

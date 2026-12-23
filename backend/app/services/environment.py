@@ -4,7 +4,7 @@ import re
 from typing import Any
 import uuid
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.core.exceptions import NotFoundError, PulsarConnectionError, ValidationError
 from app.core.logging import get_logger
@@ -25,7 +25,7 @@ URL_PATTERN = re.compile(
 class EnvironmentService:
     """Service for managing Pulsar environment configuration."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: GraphSession) -> None:
         self.session = session
         self.repository = EnvironmentRepository(session)
 
@@ -194,29 +194,21 @@ class EnvironmentService:
         # Set as active if first environment
         if is_first:
             await self.repository.set_active(name)
-            await self.session.refresh(env)
 
         # Seed default RBAC roles for this environment
-        try:
-            await seed_rbac_data(self.session, env.id)
-            logger.info("Seeded default RBAC roles for environment", environment=name)
-            
-            # If the creator is a global admin, assign them the superuser role for this environment
-            if created_by_id:
-                from app.repositories.user import UserRepository
-                user_repo = UserRepository(self.session)
-                user = await user_repo.get_by_id(created_by_id)
-                if user and user.is_global_admin:
-                    from app.services.seed import SeedService
-                    seed_service = SeedService(self.session)
-                    await seed_service.assign_user_to_superuser_role(created_by_id, env.id)
-                    logger.info("Assigned global admin to superuser role for environment", user_id=str(created_by_id), environment=name)
-        except Exception as e:
-            logger.warning(
-                "Failed to seed RBAC roles for environment",
-                environment=name,
-                error=str(e)
-            )
+        await seed_rbac_data(self.session, env.id)
+        logger.info("Seeded default RBAC roles for environment", environment=name)
+
+        # If the creator is a global admin, assign them the superuser role for this environment
+        if created_by_id:
+            from app.repositories.user import UserRepository
+            user_repo = UserRepository(self.session)
+            user = await user_repo.get_by_id(created_by_id)
+            if user and user.is_global_admin:
+                from app.services.seed import SeedService
+                seed_service = SeedService(self.session)
+                await seed_service.assign_user_to_superuser_role(created_by_id, env.id)
+                logger.info("Assigned global admin to superuser role for environment", user_id=str(created_by_id), environment=name)
 
         logger.info("Environment created", name=name, admin_url=admin_url, is_active=is_first)
         return env

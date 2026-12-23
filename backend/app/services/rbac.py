@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.models.user import User
 from app.models.role import Role
@@ -21,7 +21,7 @@ from app.db.seed_data import seed_rbac_data, PERMISSION_DEFINITIONS, DEFAULT_ROL
 class RBACService:
     """Service for Role-Based Access Control operations."""
 
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: GraphSession):
         self.db = db
         self.user_repo = UserRepository(db)
         self.role_repo = RoleRepository(db)

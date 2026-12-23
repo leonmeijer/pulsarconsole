@@ -7,11 +7,9 @@ These tests ensure that:
 """
 
 import pytest
-import pytest_asyncio
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import _get_or_create_dev_user
+from app.core.database import GraphSession
 from app.models.user import User
 
 
@@ -19,9 +17,7 @@ class TestDevUserCreation:
     """Tests for dev user creation when OIDC is disabled."""
 
     @pytest.mark.asyncio
-    async def test_dev_user_is_created_with_correct_attributes(
-        self, db_session: AsyncSession
-    ):
+    async def test_dev_user_is_created_with_correct_attributes(self, db_session: GraphSession):
         """Test that dev user is created with correct email and display name."""
         user = await _get_or_create_dev_user(db_session)
         await db_session.commit()
@@ -34,9 +30,9 @@ class TestDevUserCreation:
         assert user.is_active is True
 
     @pytest.mark.asyncio
-    async def test_dev_user_has_global_admin_flag(self, db_session: AsyncSession):
+    async def test_dev_user_has_global_admin_flag(self, db_session: GraphSession):
         """Test that dev user is created with is_global_admin=True.
-        
+
         This is critical - without this flag, the user cannot access any
         endpoints when no environments/roles exist yet.
         """
@@ -49,9 +45,7 @@ class TestDevUserCreation:
         )
 
     @pytest.mark.asyncio
-    async def test_dev_user_is_reused_on_subsequent_calls(
-        self, db_session: AsyncSession
-    ):
+    async def test_dev_user_is_reused_on_subsequent_calls(self, db_session: GraphSession):
         """Test that the same dev user is returned on multiple calls."""
         user1 = await _get_or_create_dev_user(db_session)
         await db_session.commit()
@@ -63,11 +57,9 @@ class TestDevUserCreation:
         assert user1.email == user2.email
 
     @pytest.mark.asyncio
-    async def test_existing_dev_user_gets_global_admin_flag(
-        self, db_session: AsyncSession
-    ):
+    async def test_existing_dev_user_gets_global_admin_flag(self, db_session: GraphSession):
         """Test that existing dev user without global_admin gets the flag set.
-        
+
         This handles migration case where user exists but flag was not set.
         """
         # Create user without global admin flag
@@ -81,7 +73,7 @@ class TestDevUserCreation:
         )
         db_session.add(existing_user)
         await db_session.commit()
-        await db_session.refresh(existing_user)
+        await db_session.load()
 
         # Call the function - should update the flag
         user = await _get_or_create_dev_user(db_session)
@@ -100,9 +92,9 @@ class TestDevUserApiAccess:
     async def test_environment_endpoint_accessible(self, async_client):
         """Test that environment list endpoint is accessible without auth."""
         response = await async_client.get("/api/v1/environment/all")
-        
+
         # Should not return 401 Unauthorized
-        assert response.status_code != 401, (
+        assert response.status_code == 200, (
             "Environment endpoint should be accessible when OIDC is disabled"
         )
 
@@ -110,7 +102,7 @@ class TestDevUserApiAccess:
     async def test_health_endpoint_accessible(self, async_client):
         """Test that health endpoint is accessible."""
         response = await async_client.get("/health")
-        
+
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "healthy"
@@ -120,11 +112,9 @@ class TestDevUserWithNoRoles:
     """Tests ensuring dev user works even without any roles assigned."""
 
     @pytest.mark.asyncio
-    async def test_dev_user_works_without_superuser_role(
-        self, db_session: AsyncSession
-    ):
+    async def test_dev_user_works_without_superuser_role(self, db_session: GraphSession):
         """Test that dev user is functional even when no superuser role exists.
-        
+
         This is the bootstrap case - no environments means no roles,
         but the global_admin flag should grant full access.
         """
@@ -138,10 +128,8 @@ class TestDevUserWithNoRoles:
 
         # Verify no roles are assigned (none exist)
         from app.models.user_role import UserRole
-        result = await db_session.execute(
-            select(UserRole).where(UserRole.user_id == user.id)
-        )
-        roles = result.scalars().all()
-        
+
+        roles = db_session.find(UserRole, user_id=user.id)
+
         # Should have no roles but still work due to global_admin
         assert len(roles) == 0

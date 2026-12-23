@@ -4,7 +4,7 @@ import json
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.core.logging import get_logger
 from app.core.security import decrypt_value, encrypt_value, mask_sensitive
@@ -23,7 +23,7 @@ SENSITIVE_FIELDS = {"smtp_password", "webhook_url", "url"}
 class NotificationChannelService:
     """Service for notification channel management."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: GraphSession) -> None:
         self.session = session
         self.channel_repo = NotificationChannelRepository(session)
         self.delivery_repo = NotificationDeliveryRepository(session)

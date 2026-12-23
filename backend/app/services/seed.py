@@ -2,21 +2,15 @@
 
 from uuid import UUID
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.database import GraphSession
 from app.core.logging import get_logger
-from app.models.permission import Permission, PermissionAction, ResourceLevel
-from app.models.role import Role
-from app.models.role_permission import RolePermission
-from app.models.user_role import UserRole
 from app.db.seed_data import (
-    seed_rbac_data, 
-    seed_permissions, 
-    seed_default_roles, 
-    PERMISSION_DEFINITIONS,
-    DEFAULT_ROLES
+    seed_default_roles,
+    seed_permissions,
 )
+from app.models.permission import PermissionAction, ResourceLevel
+from app.models.role import Role
+from app.models.user_role import UserRole
 
 logger = get_logger(__name__)
 
@@ -24,7 +18,7 @@ logger = get_logger(__name__)
 class SeedService:
     """Service for seeding default data."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: GraphSession) -> None:
         self.session = session
         self._permission_cache: dict[tuple[PermissionAction, ResourceLevel], UUID] = {}
 
@@ -35,7 +29,7 @@ class SeedService:
         """
         # Use the logic from seed_data.py but return the map SeedService expects
         perms = await seed_permissions(self.session)
-        
+
         permission_map = {}
         for key, perm in perms.items():
             # key is "action:resource_level"
@@ -43,7 +37,7 @@ class SeedService:
             action = PermissionAction(action_str)
             level = ResourceLevel(level_str)
             permission_map[(action, level)] = perm.id
-            
+
         self._permission_cache = permission_map
         return permission_map
 
@@ -55,21 +49,22 @@ class SeedService:
         # We use the existing seed_rbac_data logic which is more robust
         permissions = await seed_permissions(self.session)
         roles = await seed_default_roles(self.session, environment_id, permissions)
-        
+
         return {name: role.id for name, role in roles.items()}
 
     async def seed_all_environments(self) -> None:
         """Seed roles for all existing environments."""
         from app.models.environment import Environment
 
-        result = await self.session.execute(select(Environment))
-        environments = result.scalars().all()
+        environments = self.session.all(Environment)
 
         # First seed permissions
         await self.seed_permissions()
 
         if not environments:
-            logger.warning("No environments found. Roles can only be seeded once an environment is created.")
+            logger.warning(
+                "No environments found. Roles can only be seeded once an environment is created."
+            )
             return
 
         # Then seed roles for each environment
@@ -82,13 +77,8 @@ class SeedService:
 
     async def get_superuser_role_id(self, environment_id: UUID) -> UUID | None:
         """Get the superuser role ID for an environment."""
-        result = await self.session.execute(
-            select(Role.id).where(
-                Role.name == "superuser",
-                Role.environment_id == environment_id,
-            )
-        )
-        return result.scalar_one_or_none()
+        role = self.session.first(Role, name="superuser", environment_id=environment_id)
+        return role.id if role else None
 
     async def assign_user_to_superuser_role(
         self, user_id: UUID, environment_id: UUID, assigned_by: UUID | None = None
@@ -106,13 +96,7 @@ class SeedService:
             return False
 
         # Check if assignment exists
-        result = await self.session.execute(
-            select(UserRole).where(
-                UserRole.user_id == user_id,
-                UserRole.role_id == role_id,
-            )
-        )
-        if result.scalar_one_or_none():
+        if self.session.first(UserRole, user_id=user_id, role_id=role_id):
             return False  # Already assigned
 
         user_role = UserRole(
@@ -129,18 +113,14 @@ class SeedService:
         )
         return True
 
-    async def assign_user_to_superuser_role_all_environments(
-        self, user_id: UUID
-    ) -> int:
+    async def assign_user_to_superuser_role_all_environments(self, user_id: UUID) -> int:
         """Assign a user to the superuser role for ALL environments.
 
         Returns the number of assignments created.
         """
         from app.models.environment import Environment
 
-        result = await self.session.execute(select(Environment.id))
-        environment_ids = result.scalars().all()
-
+        environment_ids = [env.id for env in self.session.all(Environment)]
         count = 0
         for env_id in environment_ids:
             if await self.assign_user_to_superuser_role(user_id, env_id):

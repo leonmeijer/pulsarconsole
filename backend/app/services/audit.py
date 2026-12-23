@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.core.logging import get_logger
 from app.core.events import event_bus
@@ -17,7 +17,7 @@ logger = get_logger(__name__)
 class AuditService:
     """Service for tracking and querying audit events."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: GraphSession) -> None:
         self.session = session
         self.repository = AuditRepository(session)
 

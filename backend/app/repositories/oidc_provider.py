@@ -2,9 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.database import GraphSession
 from app.models.oidc_provider import OIDCProvider
 from app.repositories.base import BaseRepository
 
@@ -12,26 +10,14 @@ from app.repositories.base import BaseRepository
 class OIDCProviderRepository(BaseRepository[OIDCProvider]):
     """Repository for OIDCProvider model operations."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: GraphSession) -> None:
         super().__init__(OIDCProvider, session)
 
-    async def get_for_environment(
-        self, environment_id: UUID
-    ) -> OIDCProvider | None:
-        """Get the OIDC provider for an environment."""
-        result = await self.session.execute(
-            select(OIDCProvider).where(
-                OIDCProvider.environment_id == environment_id
-            )
-        )
-        return result.scalar_one_or_none()
+    async def get_for_environment(self, environment_id: UUID) -> OIDCProvider | None:
+        return self.first(environment_id=environment_id)
 
     async def get_enabled_providers(self) -> list[OIDCProvider]:
-        """Get all enabled OIDC providers."""
-        result = await self.session.execute(
-            select(OIDCProvider).where(OIDCProvider.is_enabled == True)
-        )
-        return list(result.scalars().all())
+        return self.find(is_enabled=True)
 
     async def enable(self, provider_id: UUID) -> OIDCProvider | None:
         """Enable an OIDC provider."""
@@ -45,7 +31,4 @@ class OIDCProviderRepository(BaseRepository[OIDCProvider]):
         self, provider_id: UUID, client_secret_encrypted: str
     ) -> OIDCProvider | None:
         """Update the encrypted client secret."""
-        return await self.update(
-            provider_id,
-            client_secret_encrypted=client_secret_encrypted
-        )
+        return await self.update(provider_id, client_secret_encrypted=client_secret_encrypted)

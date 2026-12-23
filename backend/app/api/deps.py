@@ -1,14 +1,12 @@
 """API dependencies for dependency injection."""
 
 from typing import Annotated, AsyncGenerator
-from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import async_session_factory
-from app.core.security import verify_access_token, hash_value
+from app.core.database import GraphSession
+from app.core.database import get_db as get_db
 from app.models.user import User
 from app.services import (
     AuditService,
@@ -22,16 +20,16 @@ from app.services import (
     TenantService,
     TopicService,
 )
-from app.services.notification import NotificationService
-from app.services.cache import cache_service
 from app.services.auth import AuthService
+from app.services.cache import cache_service
+from app.services.notification import NotificationService
 from app.services.pulsar_auth import PulsarAuthService
 
 # Security scheme for OpenAPI
 oauth2_scheme = HTTPBearer(auto_error=False)
 
 
-async def has_superuser_access(user: User, db: AsyncSession) -> bool:
+async def has_superuser_access(user: User, db: GraphSession) -> bool:
     """
     Check if a user has superuser access.
 
@@ -42,38 +40,9 @@ async def has_superuser_access(user: User, db: AsyncSession) -> bool:
     if user.is_global_admin:
         return True
 
-    from sqlalchemy import select, exists
-    from app.models.role import Role
-    from app.models.user_role import UserRole
+    from app.repositories.user_role import UserRoleRepository
 
-    # Use exists() to check if at least one superuser role assignment exists
-    # This avoids issues with multiple role assignments
-    result = await db.execute(
-        select(
-            exists(
-                select(UserRole.id)
-                .join(Role, UserRole.role_id == Role.id)
-                .where(
-                    UserRole.user_id == user.id,
-                    Role.name == "superuser",
-                )
-            )
-        )
-    )
-    return result.scalar() or False
-
-
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """Get database session."""
-    async with async_session_factory() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-        finally:
-            await session.close()
+    return await UserRoleRepository(db).has_role_by_name_any_environment(user.id, "superuser")
 
 
 async def get_cache() -> CacheService:
@@ -84,6 +53,7 @@ async def get_cache() -> CacheService:
 def _extract_token(request: Request) -> str | None:
     """Extract token from request header or cookie."""
     from app.config import settings
+
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
         return auth_header[7:]
@@ -92,7 +62,7 @@ def _extract_token(request: Request) -> str | None:
 
 async def get_pulsar_client(
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_db)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> AsyncGenerator[PulsarAdminService, None]:
     """Get Pulsar admin client for the configured environment."""
     user_token = _extract_token(request)
@@ -105,7 +75,7 @@ async def get_pulsar_client(
 
 
 async def get_superuser_pulsar_client(
-    session: Annotated[AsyncSession, Depends(get_db)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> AsyncGenerator[PulsarAdminService, None]:
     """Get Pulsar admin client with superuser token for auth management."""
     env_service = EnvironmentService(session)
@@ -117,7 +87,7 @@ async def get_superuser_pulsar_client(
 
 
 async def get_pulsar_auth_service(
-    pulsar: Annotated[PulsarAdminService, Depends(get_superuser_pulsar_client)],
+    pulsar: Annotated[PulsarAdminService, Depends(get_superuser_pulsar_client, scope="function")],
 ) -> AsyncGenerator[PulsarAuthService, None]:
     """Get Pulsar auth service for managing authentication/authorization."""
     service = PulsarAuthService(pulsar)
@@ -128,15 +98,15 @@ async def get_pulsar_auth_service(
 
 
 async def get_environment_service(
-    session: Annotated[AsyncSession, Depends(get_db)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> EnvironmentService:
     """Get environment service."""
     return EnvironmentService(session)
 
 
 async def get_tenant_service(
-    session: Annotated[AsyncSession, Depends(get_db)],
-    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
+    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client, scope="function")],
     cache: Annotated[CacheService, Depends(get_cache)],
 ) -> TenantService:
     """Get tenant service."""
@@ -144,8 +114,8 @@ async def get_tenant_service(
 
 
 async def get_namespace_service(
-    session: Annotated[AsyncSession, Depends(get_db)],
-    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
+    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client, scope="function")],
     cache: Annotated[CacheService, Depends(get_cache)],
 ) -> NamespaceService:
     """Get namespace service."""
@@ -153,8 +123,8 @@ async def get_namespace_service(
 
 
 async def get_topic_service(
-    session: Annotated[AsyncSession, Depends(get_db)],
-    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
+    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client, scope="function")],
     cache: Annotated[CacheService, Depends(get_cache)],
 ) -> TopicService:
     """Get topic service."""
@@ -162,8 +132,8 @@ async def get_topic_service(
 
 
 async def get_subscription_service(
-    session: Annotated[AsyncSession, Depends(get_db)],
-    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
+    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client, scope="function")],
     cache: Annotated[CacheService, Depends(get_cache)],
 ) -> SubscriptionService:
     """Get subscription service."""
@@ -171,8 +141,8 @@ async def get_subscription_service(
 
 
 async def get_message_browser_service(
-    session: Annotated[AsyncSession, Depends(get_db)],
-    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
+    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client, scope="function")],
     cache: Annotated[CacheService, Depends(get_cache)],
 ) -> MessageBrowserService:
     """Get message browser service."""
@@ -180,8 +150,8 @@ async def get_message_browser_service(
 
 
 async def get_broker_service(
-    session: Annotated[AsyncSession, Depends(get_db)],
-    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
+    pulsar: Annotated[PulsarAdminService, Depends(get_pulsar_client, scope="function")],
     cache: Annotated[CacheService, Depends(get_cache)],
 ) -> BrokerService:
     """Get broker service."""
@@ -189,14 +159,14 @@ async def get_broker_service(
 
 
 async def get_audit_service(
-    session: Annotated[AsyncSession, Depends(get_db)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> AuditService:
     """Get audit service."""
     return AuditService(session)
 
 
 async def get_notification_service(
-    session: Annotated[AsyncSession, Depends(get_db)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> NotificationService:
     """Get notification service."""
     return NotificationService(session)
@@ -220,7 +190,7 @@ def get_session_id(
 
 
 async def get_auth_service(
-    session: Annotated[AsyncSession, Depends(get_db)],
+    session: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> AuthService:
     """Get authentication service."""
     return AuthService(session)
@@ -229,7 +199,7 @@ async def get_auth_service(
 async def get_current_user(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(oauth2_scheme)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> User:
     """
     Get the current authenticated user.
@@ -237,11 +207,11 @@ async def get_current_user(
     Raises HTTPException 401 if not authenticated.
     """
     from app.config import settings
-    
+
     # Development bypass: return a dev user if OIDC is not enabled
     if not settings.oidc_enabled:
         return await _get_or_create_dev_user(db)
-    
+
     token = None
 
     # Try Bearer token first
@@ -281,22 +251,17 @@ async def get_current_user(
     return user
 
 
-async def _get_or_create_dev_user(db: AsyncSession) -> User:
+async def _get_or_create_dev_user(db: GraphSession) -> User:
     """Get or create a SYSTEM user when auth is disabled."""
-    from sqlalchemy import select
     from app.models.role import Role
     from app.models.user_role import UserRole
-    
+
     SYSTEM_USER_EMAIL = "system@localhost"
     SYSTEM_USER_SUBJECT = "system"
     SYSTEM_USER_ISSUER = "local"
-    
+
     # Check if system user exists
-    result = await db.execute(
-        select(User).where(User.email == SYSTEM_USER_EMAIL)
-    )
-    user = result.scalar_one_or_none()
-    
+    user = db.first(User, email=SYSTEM_USER_EMAIL)
     if not user:
         user = User(
             email=SYSTEM_USER_EMAIL,
@@ -312,20 +277,10 @@ async def _get_or_create_dev_user(db: AsyncSession) -> User:
         # Ensure existing dev user has global admin
         user.is_global_admin = True
         await db.flush()
-    
+
     # Check if user has any roles
-    role_check = await db.execute(
-        select(UserRole).where(UserRole.user_id == user.id).limit(1)
-    )
-    has_roles = role_check.scalar_one_or_none() is not None
-    
-    if not has_roles:
-        # Assign superuser role if exists
-        role_result = await db.execute(
-            select(Role).where(Role.name == "superuser").limit(1)
-        )
-        superuser_role = role_result.scalar_one_or_none()
-        
+    if not db.find(UserRole, user_id=user.id):
+        superuser_role = db.first(Role, name="superuser")
         if superuser_role:
             user_role = UserRole(
                 user_id=user.id,
@@ -333,14 +288,14 @@ async def _get_or_create_dev_user(db: AsyncSession) -> User:
             )
             db.add(user_role)
             await db.flush()
-    
+
     return user
 
 
 async def get_current_user_optional(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(oauth2_scheme)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> User | None:
     """
     Get the current user if authenticated, None otherwise.
@@ -402,7 +357,7 @@ async def get_current_active_user(
 
 async def get_current_superuser(
     current_user: Annotated[User, Depends(get_current_active_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> User:
     """
     Get the current superuser.
@@ -420,25 +375,21 @@ async def get_current_superuser(
     return current_user
 
 
-async def has_any_role(user: User, db: AsyncSession) -> bool:
+async def has_any_role(user: User, db: GraphSession) -> bool:
     """
     Check if a user has any role assigned.
 
     Users without any roles are considered "pending approval" and should
     not have access to the system.
     """
-    from sqlalchemy import select
     from app.models.user_role import UserRole
 
-    result = await db.execute(
-        select(UserRole).where(UserRole.user_id == user.id).limit(1)
-    )
-    return result.scalar_one_or_none() is not None
+    return bool(db.find(UserRole, user_id=user.id))
 
 
 async def get_current_approved_user(
     current_user: Annotated[User, Depends(get_current_active_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> User:
     """
     Get the current user if they have been approved (have at least one role).
@@ -450,7 +401,7 @@ async def get_current_approved_user(
     Raises HTTPException 403 if user is not approved.
     """
     from app.config import settings
-    
+
     # Skip check for global admins or when OIDC is disabled (dev mode)
     if current_user.is_global_admin or not settings.oidc_enabled:
         return current_user
@@ -458,7 +409,7 @@ async def get_current_approved_user(
     # Global admins are always approved
     if current_user.is_global_admin:
         return current_user
-    
+
     if not await has_any_role(current_user, db):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -482,18 +433,19 @@ def require_permission(
         ):
             ...
     """
+
     async def permission_dependency(
         request: Request,
         current_user: Annotated[User, Depends(get_current_active_user)],
-        db: Annotated[AsyncSession, Depends(get_db)],
+        db: Annotated[GraphSession, Depends(get_db, scope="function")],
     ) -> User:
         # Superusers have all permissions (via flag or superuser role)
         if await has_superuser_access(current_user, db):
             return current_user
 
         from app.models.permission import PermissionAction, ResourceLevel
-        from app.repositories.user_role import UserRoleRepository
         from app.repositories.environment import EnvironmentRepository
+        from app.repositories.user_role import UserRoleRepository
 
         # Get active environment
         env_repo = EnvironmentRepository(db)
@@ -534,9 +486,9 @@ def require_permission(
 # Type aliases for dependency injection
 # =============================================================================
 
-DbSession = Annotated[AsyncSession, Depends(get_db)]
+DbSession = Annotated[GraphSession, Depends(get_db, scope="function")]
 Cache = Annotated[CacheService, Depends(get_cache)]
-PulsarClient = Annotated[PulsarAdminService, Depends(get_pulsar_client)]
+PulsarClient = Annotated[PulsarAdminService, Depends(get_pulsar_client, scope="function")]
 EnvService = Annotated[EnvironmentService, Depends(get_environment_service)]
 TenantSvc = Annotated[TenantService, Depends(get_tenant_service)]
 NamespaceSvc = Annotated[NamespaceService, Depends(get_namespace_service)]
@@ -551,7 +503,7 @@ RequestInfo = Annotated[dict, Depends(get_request_info)]
 
 # Auth type aliases
 AuthSvc = Annotated[AuthService, Depends(get_auth_service)]
-PulsarAuthSvc = Annotated[PulsarAuthService, Depends(get_pulsar_auth_service)]
+PulsarAuthSvc = Annotated[PulsarAuthService, Depends(get_pulsar_auth_service, scope="function")]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 CurrentUserOptional = Annotated[User | None, Depends(get_current_user_optional)]
 CurrentActiveUser = Annotated[User, Depends(get_current_active_user)]

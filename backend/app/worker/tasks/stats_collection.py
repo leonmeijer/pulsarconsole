@@ -3,13 +3,13 @@
 import asyncio
 from datetime import datetime, timezone
 
-from app.config import settings
 from app.core.database import worker_session_factory
 from app.core.events import event_bus
 from app.core.logging import get_logger
 from app.core.redis import close_redis
 from app.models.stats import BrokerStats, SubscriptionStats, TopicStats
 from app.repositories.environment import EnvironmentRepository
+from app.repositories.stats import Measurements
 from app.services.pulsar_admin import PulsarAdminService
 from app.worker.celery_app import celery_app
 
@@ -31,10 +31,9 @@ async def _get_pulsar_client() -> tuple[PulsarAdminService, str] | tuple[None, N
     """Get Pulsar client and environment ID from environment configuration."""
     async with worker_session_factory() as session:
         env_repo = EnvironmentRepository(session)
-        envs = await env_repo.get_all(limit=1)
-        if not envs:
+        env = await env_repo.get_active()
+        if not env:
             return None, None
-        env = envs[0]
         token = env_repo.get_decrypted_token(env)
         return PulsarAdminService(admin_url=env.admin_url, auth_token=token), str(env.id)
 
@@ -102,12 +101,9 @@ async def _collect_topic_stats_async():
                 )
 
         # Batch insert stats
-        if all_stats:
-            async with worker_session_factory() as session:
-                session.add_all(all_stats)
-                await session.commit()
-                collected = len(all_stats)
-        
+        async with worker_session_factory() as session:
+            collected = await Measurements(session, env_id).publish(TopicStats, all_stats)
+
         # Trigger real-time UI refresh for stats and lists
         # This ensures changes made outside the console are eventually reflected
         await event_bus.publish("TOPICS_UPDATED")
@@ -171,11 +167,8 @@ async def _collect_subscription_stats_async():
             except Exception:
                 pass
 
-        if all_stats:
-            async with worker_session_factory() as session:
-                session.add_all(all_stats)
-                await session.commit()
-                collected = len(all_stats)
+        async with worker_session_factory() as session:
+            collected = await Measurements(session, env_id).publish(SubscriptionStats, all_stats)
 
     finally:
         await client.close()
@@ -218,11 +211,8 @@ async def _collect_broker_stats_async():
                     error=str(e),
                 )
 
-        if all_stats:
-            async with worker_session_factory() as session:
-                session.add_all(all_stats)
-                await session.commit()
-                collected = len(all_stats)
+        async with worker_session_factory() as session:
+            collected = await Measurements(session, env_id).publish(BrokerStats, all_stats)
 
         # Trigger UI refresh for brokers
         await event_bus.publish("BROKERS_UPDATED")

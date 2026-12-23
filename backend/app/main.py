@@ -9,7 +9,8 @@ from fastapi.responses import JSONResponse
 from prometheus_client import make_asgi_app
 
 from app.config import settings
-from app.core.database import close_db, init_db
+from app.core.indentiadb import Conflict, StoreError
+from app.core.database import init_db
 from app.core.logging import get_logger, setup_logging
 from app.core.redis import close_redis, init_redis
 from app.middleware import ErrorHandlerMiddleware, RequestLoggingMiddleware
@@ -93,9 +94,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             seed_service = SeedService(session)
             await seed_service.seed_all_environments()
             await session.commit()
-        # Log message is now handled within seed_all_environments for better accuracy
+            if not settings.oidc_enabled:
+                from app.api.deps import _get_or_create_dev_user
+
+                await _get_or_create_dev_user(session)
+                await session.commit()
     except Exception as e:
-        logger.warning("Failed to initialize seed data", error=str(e))
+        logger.error("Failed to initialize seed data", error=type(e).__name__)
+        raise
 
     # Initialize Redis
     try:
@@ -108,7 +114,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # Shutdown
     logger.info("Shutting down Pulsar Console API")
-    await close_db()
     await close_redis()
 
 
@@ -116,24 +121,36 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(
     title="Pulsar Console API",
     description="Modern management and monitoring API for Apache Pulsar",
-    version="0.1.0",
+    version="2.0.0",
     lifespan=lifespan,
     docs_url="/docs" if settings.debug else None,
     redoc_url="/redoc" if settings.debug else None,
 )
 
-# Add middleware (order matters - first added is outermost)
+
+@app.exception_handler(Conflict)
+async def graph_conflict(request: Request, exc: Conflict):
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+
+@app.exception_handler(StoreError)
+async def graph_unavailable(request: Request, exc: StoreError):
+    return JSONResponse(status_code=503, content={"detail": "IndentiaDB unavailable"})
+
+
 if settings.elastic_apm_enabled:
     try:
         from elasticapm.contrib.starlette import ElasticAPM
         from elasticapm.base import Client
-        
-        apm_client = Client({
-            'SERVICE_NAME': settings.elastic_apm_service_name,
-            'SERVER_URL': settings.elastic_apm_server_url,
-            'SECRET_TOKEN': settings.elastic_apm_secret_token,
-            'ENVIRONMENT': settings.app_env,
-        })
+
+        apm_client = Client(
+            {
+                "SERVICE_NAME": settings.elastic_apm_service_name,
+                "SERVER_URL": settings.elastic_apm_server_url,
+                "SECRET_TOKEN": settings.elastic_apm_secret_token,
+                "ENVIRONMENT": settings.app_env,
+            }
+        )
         app.add_middleware(ElasticAPM, client=apm_client)
         logger.info("Elastic APM middleware enabled")
     except ImportError:
@@ -162,7 +179,7 @@ async def health_check() -> dict:
     return {
         "status": "healthy",
         "service": settings.app_name,
-        "version": "0.1.0",
+        "version": "2.0.0",
     }
 
 
@@ -178,12 +195,8 @@ async def ready_check() -> dict:
 
     # Check database
     try:
-        from app.core.database import async_session_factory
-        from sqlalchemy import text
-
-        async with async_session_factory() as session:
-            await session.execute(text("SELECT 1"))
-            checks["database"] = True
+        await init_db()
+        checks["database"] = True
     except Exception as e:
         logger.warning("Database health check failed", error=str(e))
 
@@ -223,7 +236,7 @@ async def root() -> dict:
     """Root endpoint."""
     return {
         "message": "Pulsar Console API",
-        "version": "0.1.0",
+        "version": "2.0.0",
         "docs": "/docs" if settings.debug else None,
     }
 

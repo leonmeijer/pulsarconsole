@@ -1,9 +1,6 @@
 """Repository for notification channel data access."""
 
-
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.database import GraphSession
 from app.models.notification_channel import ChannelType, NotificationChannel
 from app.repositories.base import BaseRepository
 
@@ -11,31 +8,17 @@ from app.repositories.base import BaseRepository
 class NotificationChannelRepository(BaseRepository[NotificationChannel]):
     """Repository for notification channel operations."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: GraphSession) -> None:
         super().__init__(NotificationChannel, session)
 
     async def get_by_name(self, name: str) -> NotificationChannel | None:
-        """Get channel by name."""
-        result = await self.session.execute(
-            select(NotificationChannel).where(NotificationChannel.name == name)
-        )
-        return result.scalar_one_or_none()
+        return self.first(name=name)
 
     async def get_by_type(self, channel_type: ChannelType) -> list[NotificationChannel]:
-        """Get all channels of a specific type."""
-        result = await self.session.execute(
-            select(NotificationChannel).where(
-                NotificationChannel.channel_type == channel_type.value
-            )
-        )
-        return list(result.scalars().all())
+        return self.find(channel_type=channel_type.value)
 
     async def get_enabled_channels(self) -> list[NotificationChannel]:
-        """Get all enabled channels."""
-        result = await self.session.execute(
-            select(NotificationChannel).where(NotificationChannel.is_enabled.is_(True))
-        )
-        return list(result.scalars().all())
+        return self.find(is_enabled=True)
 
     async def get_matching_channels(
         self,
@@ -50,17 +33,11 @@ class NotificationChannelRepository(BaseRepository[NotificationChannel]):
         matching = []
         for channel in channels:
             # Check severity filter (null means all)
-            if (
-                channel.severity_filter is not None
-                and severity not in channel.severity_filter
-            ):
+            if channel.severity_filter is not None and severity not in channel.severity_filter:
                 continue
 
             # Check type filter (null means all)
-            if (
-                channel.type_filter is not None
-                and notification_type not in channel.type_filter
-            ):
+            if channel.type_filter is not None and notification_type not in channel.type_filter:
                 continue
 
             matching.append(channel)

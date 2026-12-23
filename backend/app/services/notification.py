@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.core.logging import get_logger
 from app.core.events import event_bus
@@ -27,7 +27,7 @@ class NotificationService:
 
     def __init__(
         self,
-        session: AsyncSession,
+        session: GraphSession,
         pulsar_client: PulsarAdminService | None = None,
     ) -> None:
         self.session = session
@@ -126,7 +126,8 @@ class NotificationService:
             title=title,
         )
 
-        # Publish event
+        # A worker may read this record as soon as the task is queued.
+        await self.session.commit()
         await event_bus.publish("NOTIFICATIONS_UPDATED")
 
         # Dispatch to external notification channels via Celery

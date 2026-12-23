@@ -3,7 +3,7 @@
 import re
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.logging import get_logger
@@ -22,14 +22,14 @@ class SubscriptionService:
 
     def __init__(
         self,
-        session: AsyncSession,
+        session: GraphSession,
         pulsar_client: PulsarAdminService,
         cache: CacheService,
     ) -> None:
         self.session = session
         self.pulsar = pulsar_client
         self.cache = cache
-        self.stats_repo = SubscriptionStatsRepository(session)
+        self.stats_repo = SubscriptionStatsRepository(session, pulsar_client.environment_id)
 
     def validate_subscription_name(self, name: str) -> None:
         """Validate subscription name according to Pulsar naming rules."""

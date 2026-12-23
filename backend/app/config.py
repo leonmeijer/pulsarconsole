@@ -1,13 +1,16 @@
 """Application configuration management using Pydantic Settings."""
 
-from functools import lru_cache
-from typing import Literal
+import json
 import os
 import subprocess
-import json
+from functools import lru_cache
+from typing import Literal
 
+from dotenv import load_dotenv
 from pydantic import Field, computed_field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+load_dotenv()
 
 
 class Settings(BaseSettings):
@@ -36,16 +39,12 @@ class Settings(BaseSettings):
     workers: int = Field(default=1)
 
     # -------------------------------------------------------------------------
-    # Database (PostgreSQL)
-    # -------------------------------------------------------------------------
-    database_url: str = Field(
-        default="postgresql+asyncpg://pulsar:pulsar@localhost:5432/pulsar_console"
-    )
-    database_pool_size: int = Field(default=3)
-    database_max_overflow: int = Field(default=5)
-    database_echo: bool = Field(default=False)
+    # IndentiaDB Community Edition
+    indentiadb_url: str = "http://127.0.0.1:7001"
+    indentiadb_token: str | None = Field(default=None, repr=False)
+    indentiadb_namespace: str = Field(default="pulsar-console", pattern=r"^[a-zA-Z0-9_-]{1,64}$")
+    indentiadb_timeout: float = Field(default=30.0, gt=0)
 
-    # -------------------------------------------------------------------------
     # Redis Cache
     # -------------------------------------------------------------------------
     redis_url: str = Field(default="redis://localhost:6379/0")
@@ -260,7 +259,7 @@ class Settings(BaseSettings):
                         capture_output=True,
                         text=True,
                         check=True,
-                        timeout=5
+                        timeout=5,
                     )
                     secret_data = json.loads(result.stdout)
                     if "value" in secret_data:

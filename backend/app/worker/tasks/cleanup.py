@@ -3,13 +3,10 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete
-
 from app.config import settings
 from app.core.database import worker_session_factory
 from app.core.logging import get_logger
-from app.models.audit import AuditEvent
-from app.models.stats import BrokerStats, SubscriptionStats, TopicStats
+from app.repositories.stats import Measurements
 from app.worker.celery_app import celery_app
 
 logger = get_logger(__name__)
@@ -27,31 +24,8 @@ def run_async(coro):
 
 async def _cleanup_old_stats_async(retention_days: int = 7):
     """Delete statistics older than retention period."""
-    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
-    deleted = {"topic_stats": 0, "subscription_stats": 0, "broker_stats": 0}
-
     async with worker_session_factory() as session:
-        # Delete old topic stats
-        result = await session.execute(
-            delete(TopicStats).where(TopicStats.collected_at < cutoff)
-        )
-        deleted["topic_stats"] = result.rowcount
-
-        # Delete old subscription stats
-        result = await session.execute(
-            delete(SubscriptionStats).where(SubscriptionStats.collected_at < cutoff)
-        )
-        deleted["subscription_stats"] = result.rowcount
-
-        # Delete old broker stats
-        result = await session.execute(
-            delete(BrokerStats).where(BrokerStats.collected_at < cutoff)
-        )
-        deleted["broker_stats"] = result.rowcount
-
-        await session.commit()
-
-    return deleted
+        return await Measurements(session).cleanup(retention_days)
 
 
 async def _cleanup_old_audit_async(retention_days: int = 90):
@@ -59,13 +33,9 @@ async def _cleanup_old_audit_async(retention_days: int = 90):
     cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
 
     async with worker_session_factory() as session:
-        result = await session.execute(
-            delete(AuditEvent).where(AuditEvent.timestamp < cutoff)
-        )
-        deleted = result.rowcount
-        await session.commit()
+        from app.repositories.audit import AuditRepository
 
-    return deleted
+        return await AuditRepository(session).delete_before(cutoff)
 
 
 @celery_app.task(bind=True, max_retries=3)

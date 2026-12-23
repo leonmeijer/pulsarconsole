@@ -4,7 +4,7 @@ import base64
 import json
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.core.exceptions import NotFoundError, RateLimitError, ValidationError
 from app.core.logging import get_logger
@@ -19,7 +19,7 @@ class MessageBrowserService:
 
     def __init__(
         self,
-        session: AsyncSession,
+        session: GraphSession,
         pulsar_client: PulsarAdminService,
         cache: CacheService,
     ) -> None:

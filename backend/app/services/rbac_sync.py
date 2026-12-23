@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.core.logging import get_logger
 from app.models.environment import Environment, RBACSyncMode
@@ -79,7 +79,7 @@ class RbacSyncService:
 
     def __init__(
         self,
-        session: AsyncSession,
+        session: GraphSession,
         pulsar_auth: PulsarAuthService,
         environment: Environment,
     ) -> None:

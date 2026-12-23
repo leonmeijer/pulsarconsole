@@ -1,326 +1,164 @@
-"""Statistics repositories for topics, subscriptions, and brokers."""
+"""Immutable measurement graphs. Publish a catalog entry only after all pages exist."""
 
-from datetime import datetime, timedelta, timezone
-from typing import Any, Sequence
-from uuid import UUID
+from datetime import UTC, datetime, timedelta
+from urllib.parse import quote
+from uuid import UUID, uuid4
 
-from sqlalchemy import and_, delete, func, select
-from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.models.stats import Aggregation, BrokerStats, SubscriptionStats, TopicStats
-from app.repositories.base import BaseRepository
+from app.core.database import GraphSession
+from app.core.indentiadb import StoreError, literal
+from app.models import Aggregation, BrokerStats, Environment, SubscriptionStats, TopicStats
 
 
-class TopicStatsRepository(BaseRepository[TopicStats]):
-    """Repository for topic statistics operations."""
-
-    def __init__(self, session: AsyncSession) -> None:
-        super().__init__(TopicStats, session)
-
-    async def batch_insert(self, stats_list: list[dict[str, Any]]) -> int:
-        """Batch insert topic statistics."""
-        if not stats_list:
-            return 0
-
-        stmt = insert(TopicStats).values(stats_list)
-        result = await self.session.execute(stmt)
-        await self.session.flush()
-        return result.rowcount
-
-    async def get_latest_by_topic(
-        self,
-        tenant: str,
-        namespace: str,
-        topic: str,
-    ) -> TopicStats | None:
-        """Get latest stats for a specific topic."""
-        query = (
-            select(TopicStats)
-            .where(
-                and_(
-                    TopicStats.tenant == tenant,
-                    TopicStats.namespace == namespace,
-                    TopicStats.topic == topic,
-                )
-            )
-            .order_by(TopicStats.collected_at.desc())
-            .limit(1)
-        )
-        result = await self.session.execute(query)
-        return result.scalar_one_or_none()
-
-    async def get_latest_by_namespace(
-        self,
-        tenant: str,
-        namespace: str,
-    ) -> list[TopicStats]:
-        """Get latest stats for all topics in a namespace."""
-        # Subquery to get latest collected_at for each topic
-        subquery = (
-            select(
-                TopicStats.topic,
-                func.max(TopicStats.collected_at).label("max_collected"),
-            )
-            .where(
-                and_(
-                    TopicStats.tenant == tenant,
-                    TopicStats.namespace == namespace,
-                )
-            )
-            .group_by(TopicStats.topic)
-            .subquery()
+class Measurements:
+    def __init__(self, session: GraphSession, environment_id=None):
+        self.session = session
+        self.store = session.store
+        self.catalog = self.store.iri("measurements")
+        active = session.first(Environment, is_active=True)
+        self.environment_id = (
+            UUID(str(environment_id)) if environment_id else (active.id if active else None)
         )
 
-        query = (
-            select(TopicStats)
-            .join(
-                subquery,
-                and_(
-                    TopicStats.topic == subquery.c.topic,
-                    TopicStats.collected_at == subquery.c.max_collected,
-                ),
-            )
-            .where(
-                and_(
-                    TopicStats.tenant == tenant,
-                    TopicStats.namespace == namespace,
-                )
-            )
-        )
+    def series(self, model, env):
+        return self.store.iri(f"series:{model.__name__}:{env}")
 
-        result = await self.session.execute(query)
-        return list(result.scalars().all())
-
-    async def delete_older_than(self, days: int) -> int:
-        """Delete stats older than specified days."""
-        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        result = await self.session.execute(
-            delete(TopicStats).where(TopicStats.collected_at < cutoff)
-        )
-        await self.session.flush()
-        return result.rowcount
-
-
-class SubscriptionStatsRepository(BaseRepository[SubscriptionStats]):
-    """Repository for subscription statistics operations."""
-
-    def __init__(self, session: AsyncSession) -> None:
-        super().__init__(SubscriptionStats, session)
-
-    async def batch_insert(self, stats_list: list[dict[str, Any]]) -> int:
-        """Batch insert subscription statistics."""
-        if not stats_list:
-            return 0
-
-        stmt = insert(SubscriptionStats).values(stats_list)
-        result = await self.session.execute(stmt)
-        await self.session.flush()
-        return result.rowcount
-
-    async def get_latest_by_topic(
-        self,
-        tenant: str,
-        namespace: str,
-        topic: str,
-    ) -> list[SubscriptionStats]:
-        """Get latest stats for all subscriptions of a topic."""
-        subquery = (
-            select(
-                SubscriptionStats.subscription,
-                func.max(SubscriptionStats.collected_at).label("max_collected"),
-            )
-            .where(
-                and_(
-                    SubscriptionStats.tenant == tenant,
-                    SubscriptionStats.namespace == namespace,
-                    SubscriptionStats.topic == topic,
-                )
-            )
-            .group_by(SubscriptionStats.subscription)
-            .subquery()
-        )
-
-        query = (
-            select(SubscriptionStats)
-            .join(
-                subquery,
-                and_(
-                    SubscriptionStats.subscription == subquery.c.subscription,
-                    SubscriptionStats.collected_at == subquery.c.max_collected,
-                ),
-            )
-            .where(
-                and_(
-                    SubscriptionStats.tenant == tenant,
-                    SubscriptionStats.namespace == namespace,
-                    SubscriptionStats.topic == topic,
-                )
-            )
-        )
-
-        result = await self.session.execute(query)
-        return list(result.scalars().all())
-
-    async def delete_older_than(self, days: int) -> int:
-        """Delete stats older than specified days."""
-        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        result = await self.session.execute(
-            delete(SubscriptionStats).where(SubscriptionStats.collected_at < cutoff)
-        )
-        await self.session.flush()
-        return result.rowcount
-
-
-class BrokerStatsRepository(BaseRepository[BrokerStats]):
-    """Repository for broker statistics operations."""
-
-    def __init__(self, session: AsyncSession) -> None:
-        super().__init__(BrokerStats, session)
-
-    async def batch_insert(self, stats_list: list[dict[str, Any]]) -> int:
-        """Batch insert broker statistics."""
-        if not stats_list:
-            return 0
-
-        stmt = insert(BrokerStats).values(stats_list)
-        result = await self.session.execute(stmt)
-        await self.session.flush()
-        return result.rowcount
-
-    async def get_latest_all(self) -> list[BrokerStats]:
-        """Get latest stats for all brokers."""
-        subquery = (
-            select(
-                BrokerStats.broker_url,
-                func.max(BrokerStats.collected_at).label("max_collected"),
-            )
-            .group_by(BrokerStats.broker_url)
-            .subquery()
-        )
-
-        query = select(BrokerStats).join(
-            subquery,
-            and_(
-                BrokerStats.broker_url == subquery.c.broker_url,
-                BrokerStats.collected_at == subquery.c.max_collected,
-            ),
-        )
-
-        result = await self.session.execute(query)
-        return list(result.scalars().all())
-
-    async def get_latest_by_broker(self, broker_url: str) -> BrokerStats | None:
-        """Get latest stats for a specific broker."""
-        query = (
-            select(BrokerStats)
-            .where(BrokerStats.broker_url == broker_url)
-            .order_by(BrokerStats.collected_at.desc())
-            .limit(1)
-        )
-        result = await self.session.execute(query)
-        return result.scalar_one_or_none()
-
-    async def delete_older_than(self, days: int) -> int:
-        """Delete stats older than specified days."""
-        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        result = await self.session.execute(
-            delete(BrokerStats).where(BrokerStats.collected_at < cutoff)
-        )
-        await self.session.flush()
-        return result.rowcount
-
-
-class AggregationRepository(BaseRepository[Aggregation]):
-    """Repository for precomputed aggregation operations."""
-
-    def __init__(self, session: AsyncSession) -> None:
-        super().__init__(Aggregation, session)
-
-    async def upsert(
-        self,
-        environment_id: UUID,
-        aggregation_type: str,
-        aggregation_key: str,
-        topic_count: int,
-        total_backlog: int,
-        total_msg_rate_in: float,
-        total_msg_rate_out: float,
-        total_storage_size: int,
-    ) -> Aggregation:
-        """Insert or update an aggregation."""
-        # Try to find existing
-        query = select(Aggregation).where(
-            and_(
-                Aggregation.environment_id == environment_id,
-                Aggregation.aggregation_type == aggregation_type,
-                Aggregation.aggregation_key == aggregation_key,
-            )
-        )
-        result = await self.session.execute(query)
-        existing = result.scalar_one_or_none()
-
-        if existing:
-            existing.topic_count = topic_count
-            existing.total_backlog = total_backlog
-            existing.total_msg_rate_in = total_msg_rate_in
-            existing.total_msg_rate_out = total_msg_rate_out
-            existing.total_storage_size = total_storage_size
-            existing.computed_at = datetime.now(timezone.utc)
-            await self.session.flush()
-            await self.session.refresh(existing)
-            return existing
+    def edges(self, row):
+        """Stable IRIs let SPARQL join subscriptions and topics across successive samples."""
+        root = f"Environment:{row.environment_id}"
+        links = []
+        if isinstance(row, Aggregation):
+            parts = [("aggregation", row.aggregation_type + "/" + row.aggregation_key)]
+        elif isinstance(row, BrokerStats):
+            parts = [("broker", row.broker_url)]
         else:
-            return await self.create(
-                environment_id=environment_id,
-                aggregation_type=aggregation_type,
-                aggregation_key=aggregation_key,
-                topic_count=topic_count,
-                total_backlog=total_backlog,
-                total_msg_rate_in=total_msg_rate_in,
-                total_msg_rate_out=total_msg_rate_out,
-                total_storage_size=total_storage_size,
-            )
+            parts = [("tenant", row.tenant), ("namespace", row.namespace), ("topic", row.topic)]
+            if isinstance(row, SubscriptionStats):
+                parts.append(("subscription", row.subscription))
+        for kind, name in parts:
+            child = f"{root}:{kind}:{quote(name, safe='')}"
+            links.append(f"{self.store.iri(root)} <urn:pc:{kind}> {self.store.iri(child)} .")
+            root = child
+        links.append(f"{self.store.iri(root)} <urn:pc:sample> {literal(row.model_dump_json())} .")
+        return links
 
-    async def get_by_tenant(self, tenant: str) -> Aggregation | None:
-        """Get aggregation for a tenant."""
-        query = (
-            select(Aggregation)
-            .where(
-                and_(
-                    Aggregation.aggregation_type == "tenant",
-                    Aggregation.aggregation_key == tenant,
-                )
+    async def publish(self, model, rows):
+        if not self.environment_id or not self.session.get(Environment, self.environment_id):
+            raise ValueError("Missing environment")
+        if any(type(r) is not model or r.environment_id != self.environment_id for r in rows):
+            raise ValueError("Mixed measurement collection")
+        series = self.series(model, self.environment_id)
+        graph = self.store.iri("batch:" + str(uuid4()))
+        timestamp = int(datetime.now(UTC).timestamp() * 1_000_000)
+        for start in range(0, len(rows), 150):
+            triples = {t for row in rows[start : start + 150] for t in self.edges(row)}
+            await self.store.update(f"INSERT DATA {{ GRAPH {graph} {{ {' '.join(triples)} }} }}")
+        await self.store.update(f"""INSERT DATA {{ GRAPH {self.catalog} {{
+            {series} <urn:pc:batch> {graph} .
+            {graph} <urn:pc:at> {timestamp} .
+            {graph} <urn:pc:count> {len(rows)} .
+        }} }}""")
+        self.session.stats_cache.pop(series, None)
+        return len(rows)
+
+    async def latest(self, model):
+        if not self.environment_id:
+            return []
+        series = self.series(model, self.environment_id)
+        cache = self.session.stats_cache
+        if series not in cache:
+            rows = await self.store.select(f"""SELECT ?batch ?time ?n WHERE {{ GRAPH {self.catalog} {{
+                {series} <urn:pc:batch> ?batch . ?batch <urn:pc:at> ?time . ?batch <urn:pc:count> ?n .
+            }} }} ORDER BY DESC(?time) LIMIT 1""")
+            samples = []
+            if rows:
+                batch = self.store.iri("batch:" + str(UUID(rows[0]["batch"].split(":")[-1])))
+                query = f"SELECT ?s ?data WHERE {{ GRAPH {batch} {{ ?s <urn:pc:sample> ?data }} }} ORDER BY ?s ?data"
+                async for r in self.store.pages(query):
+                    item = model.model_validate_json(r["data"])
+                    if item.environment_id != self.environment_id:
+                        raise StoreError("Unexpected measurement environment")
+                    samples.append(item)
+                if len(samples) != int(rows[0]["n"]):
+                    raise StoreError("Incomplete measurement graph")
+            cache[series] = samples
+        return cache[series]
+
+    async def cleanup(self, days):
+        cutoff = int((datetime.now(UTC) - timedelta(days=days)).timestamp() * 1_000_000)
+        result = {"topic_stats": 0, "subscription_stats": 0, "broker_stats": 0, "aggregations": 0}
+        names = {
+            cls.__name__: key
+            for cls, key in zip(
+                (TopicStats, SubscriptionStats, BrokerStats, Aggregation), result, strict=True
             )
-            .order_by(Aggregation.computed_at.desc())
-            .limit(1)
+        }
+        while True:
+            rows = await self.store.select(f"""SELECT ?s ?batch ?n WHERE {{ GRAPH {self.catalog} {{
+                ?s <urn:pc:batch> ?batch . ?batch <urn:pc:at> ?t . ?batch <urn:pc:count> ?n .
+                FILTER (?t < {cutoff})
+            }} }} LIMIT 100""")
+            if not rows:
+                return result
+            for row in rows:
+                batch = self.store.iri("batch:" + str(UUID(row["batch"].split(":")[-1])))
+                await self.store.update(f"""DELETE {{ GRAPH {batch} {{ ?a ?b ?c }} GRAPH {self.catalog} {{ ?s <urn:pc:batch> {batch} . {batch} ?p ?o }} }}
+                    WHERE {{ GRAPH {self.catalog} {{ ?s <urn:pc:batch> {batch} . {batch} ?p ?o }} OPTIONAL {{ GRAPH {batch} {{ ?a ?b ?c }} }} }}""")
+                result[names[row["s"].split(":")[-2]]] += int(row["n"])
+
+
+class TopicStatsRepository(Measurements):
+    async def get_latest_by_topic(self, tenant, namespace, topic):
+        return next(
+            (
+                r
+                for r in await self.latest(TopicStats)
+                if (r.tenant, r.namespace, r.topic) == (tenant, namespace, topic)
+            ),
+            None,
         )
-        result = await self.session.execute(query)
-        return result.scalar_one_or_none()
 
-    async def get_by_namespace(self, tenant: str, namespace: str) -> Aggregation | None:
-        """Get aggregation for a namespace."""
+    async def get_latest_by_namespace(self, tenant, namespace):
+        return [
+            r
+            for r in await self.latest(TopicStats)
+            if (r.tenant, r.namespace) == (tenant, namespace)
+        ]
+
+
+class SubscriptionStatsRepository(Measurements):
+    async def get_latest_by_topic(self, tenant, namespace, topic):
+        return [
+            r
+            for r in await self.latest(SubscriptionStats)
+            if (r.tenant, r.namespace, r.topic) == (tenant, namespace, topic)
+        ]
+
+
+class BrokerStatsRepository(Measurements):
+    async def get_latest_all(self):
+        return await self.latest(BrokerStats)
+
+    async def get_latest_by_broker(self, broker_url):
+        return next((r for r in await self.latest(BrokerStats) if r.broker_url == broker_url), None)
+
+
+class AggregationRepository(Measurements):
+    async def get_by_tenant(self, tenant):
+        return next((r for r in await self.get_all_tenants() if r.aggregation_key == tenant), None)
+
+    async def get_by_namespace(self, tenant, namespace):
         key = f"{tenant}/{namespace}"
-        query = (
-            select(Aggregation)
-            .where(
-                and_(
-                    Aggregation.aggregation_type == "namespace",
-                    Aggregation.aggregation_key == key,
-                )
-            )
-            .order_by(Aggregation.computed_at.desc())
-            .limit(1)
+        return next(
+            (
+                r
+                for r in await self.latest(Aggregation)
+                if r.aggregation_type == "namespace" and r.aggregation_key == key
+            ),
+            None,
         )
-        result = await self.session.execute(query)
-        return result.scalar_one_or_none()
 
-    async def get_all_tenants(self) -> list[Aggregation]:
-        """Get all tenant aggregations."""
-        query = (
-            select(Aggregation)
-            .where(Aggregation.aggregation_type == "tenant")
-            .order_by(Aggregation.aggregation_key)
+    async def get_all_tenants(self):
+        return sorted(
+            [r for r in await self.latest(Aggregation) if r.aggregation_type == "tenant"],
+            key=lambda r: r.aggregation_key,
         )
-        result = await self.session.execute(query)
-        return list(result.scalars().all())

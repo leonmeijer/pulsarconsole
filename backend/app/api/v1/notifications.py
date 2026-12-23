@@ -88,7 +88,7 @@ async def get_notification(
         message=n.message,
         resource_type=n.resource_type,
         resource_id=n.resource_id,
-        metadata=n.metadata,
+        metadata=n.extra_data,
         is_read=n.is_read,
         is_dismissed=n.is_dismissed,
         created_at=n.created_at,

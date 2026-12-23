@@ -1,7 +1,8 @@
 """Authentication service for OIDC and session management."""
 
-import httpx
 from datetime import datetime, timedelta, timezone
+
+import httpx
 
 from app.core.logging import get_logger
 
@@ -10,27 +11,26 @@ from typing import Any
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.config import settings
+from app.core.database import GraphSession
 from app.core.security import (
+    PKCEChallenge,
+    TokenPair,
     create_access_token,
     create_refresh_token,
+    decrypt_value,
+    encrypt_value,
+    generate_pkce_challenge,
+    hash_value,
     verify_access_token,
     verify_refresh_token,
-    hash_value,
-    encrypt_value,
-    decrypt_value,
-    TokenPair,
-    generate_pkce_challenge,
-    PKCEChallenge,
 )
-from app.models.user import User
-from app.models.session import Session
 from app.models.oidc_provider import OIDCProvider
-from app.repositories.user import UserRepository
-from app.repositories.session import SessionRepository
+from app.models.session import Session
+from app.models.user import User
 from app.repositories.oidc_provider import OIDCProviderRepository
+from app.repositories.session import SessionRepository
+from app.repositories.user import UserRepository
 
 
 class OIDCConfig:
@@ -59,7 +59,7 @@ class OIDCConfig:
             return self._metadata
 
         discovery_url = f"{self.issuer_url}/.well-known/openid-configuration"
-        
+
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.get(
@@ -117,7 +117,7 @@ class OIDCConfig:
 class AuthService:
     """Service for authentication operations."""
 
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: GraphSession):
         self.db = db
         self.user_repo = UserRepository(db)
         self.session_repo = SessionRepository(db)
@@ -298,14 +298,10 @@ class AuthService:
             Tuple of (user, token_pair, session)
         """
         # Exchange code for tokens
-        tokens = await self.exchange_code_for_tokens(
-            oidc_config, code, redirect_uri, code_verifier
-        )
+        tokens = await self.exchange_code_for_tokens(oidc_config, code, redirect_uri, code_verifier)
 
         # Get user info
-        userinfo = await self.get_userinfo(
-            oidc_config, tokens["access_token"]
-        )
+        userinfo = await self.get_userinfo(oidc_config, tokens["access_token"])
 
         # Extract groups from userinfo using the configured role claim
         groups = self._extract_groups(userinfo, oidc_config.role_claim)
@@ -342,6 +338,7 @@ class AuthService:
             )
             # Assign superuser role to all environments for the first user
             from app.services.seed import SeedService
+
             seed_service = SeedService(self.db)
             await seed_service.assign_user_to_superuser_role_all_environments(user.id)
         else:
@@ -395,9 +392,7 @@ class AuthService:
             groups = []
         return [str(g) for g in groups]
 
-    def _check_admin_groups(
-        self, groups: list[str], provider: OIDCProvider | None
-    ) -> bool:
+    def _check_admin_groups(self, groups: list[str], provider: OIDCProvider | None) -> bool:
         """Check if any of the user's groups grant global admin access."""
         # Check global admin groups from environment variables
         global_admin_groups = settings.oidc_admin_groups_list
@@ -442,7 +437,6 @@ class AuthService:
 
         Adds missing roles and optionally removes roles not in target set.
         """
-        from sqlalchemy import select
         from app.models.role import Role
         from app.models.user_role import UserRole
 
@@ -451,23 +445,16 @@ class AuthService:
                 await self._remove_user_roles_for_environment(user.id, environment_id)
             return
 
-        # Get role IDs for the target roles
-        result = await self.db.execute(
-            select(Role).where(
-                Role.environment_id == environment_id,
-                Role.name.in_(target_role_names),
-            )
-        )
-        target_roles = {role.name: role for role in result.scalars().all()}
+        from app.repositories.user_role import UserRoleRepository
 
-        # Get current user roles for this environment
-        result = await self.db.execute(
-            select(UserRole).join(Role).where(
-                UserRole.user_id == user.id,
-                Role.environment_id == environment_id,
-            )
+        target_roles = {
+            r.name: r
+            for r in self.db.find(Role, environment_id=environment_id)
+            if r.name in target_role_names
+        }
+        current_user_roles = await UserRoleRepository(self.db).get_user_roles_for_environment(
+            user.id, environment_id
         )
-        current_user_roles = list(result.scalars().all())
         current_role_ids = {ur.role_id for ur in current_user_roles}
 
         # Add missing roles
@@ -540,7 +527,6 @@ class AuthService:
         groups: list[str],
     ) -> None:
         """Apply group-to-role mappings from global env vars across all environments."""
-        from sqlalchemy import select
         from app.models.environment import Environment
 
         group_mappings = settings.oidc_group_role_mappings_dict
@@ -566,9 +552,7 @@ class AuthService:
             target_role_names.add(default_role)
 
         # Apply to all environments
-        result = await self.db.execute(select(Environment.id))
-        environment_ids = result.scalars().all()
-
+        environment_ids = [env.id for env in self.db.all(Environment)]
         for env_id in environment_ids:
             await self._sync_user_roles_for_environment(
                 user=user,
@@ -577,26 +561,15 @@ class AuthService:
                 sync_enabled=sync_enabled,
             )
 
-    async def _remove_user_roles_for_environment(
-        self, user_id: UUID, environment_id: UUID
-    ) -> None:
+    async def _remove_user_roles_for_environment(self, user_id: UUID, environment_id: UUID) -> None:
         """Remove all roles for a user in a specific environment."""
-        from sqlalchemy import select, delete
         from app.models.role import Role
         from app.models.user_role import UserRole
 
-        # Get role IDs for this environment
-        result = await self.db.execute(
-            select(Role.id).where(Role.environment_id == environment_id)
-        )
-        env_role_ids = [row[0] for row in result.all()]
-
-        if env_role_ids:
-            await self.db.execute(
-                delete(UserRole).where(
-                    UserRole.user_id == user_id,
-                    UserRole.role_id.in_(env_role_ids),
-                )
+        ids = {r.id for r in self.db.find(Role, environment_id=environment_id)}
+        if ids:
+            await self.db.remove(
+                [r for r in self.db.find(UserRole, user_id=user_id) if r.role_id in ids]
             )
             logger.info(
                 "Removed all roles for user in environment (no OIDC groups matched)",
