@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.7.0](https://github.com/leonmeijer/pulsarconsole/compare/v1.6.0...v1.7.0) (2026-12-23)
+
+
+### Features
+
+* migrate PostgreSQL and Redis data with verified backups and rollback tests ([53062b4](https://github.com/leonmeijer/pulsarconsole/commit/53062b4e262eee5ca35c858d5df2b975ff7f3a9a))
+* modernize the console, backend and container stack ([10bd81d](https://github.com/leonmeijer/pulsarconsole/commit/10bd81d2c4a9bcee3d97c69bdac3bfab0e34f9d8))
+* **topic-detail:** port Browse shortcut + collapsible sections from backoffice ([2c8ddbb](https://github.com/leonmeijer/pulsarconsole/commit/2c8ddbb20f6d9872d0c1b16ffa1d1c114b4324b7))
+
+
+### Bug Fixes
+
+* **ci:** pin setup-uv and wait for broker data in dashboard tests ([08f0237](https://github.com/leonmeijer/pulsarconsole/commit/08f0237ad22cf197e3799d4b5d875acd4696e976))
+* **k8s:** raise api and worker memory to 512Mi/1Gi ([66c5d5d](https://github.com/leonmeijer/pulsarconsole/commit/66c5d5dc4947c1df9c13005c225181d5821f7137))
+
 ## [1.6.0](https://github.com/leonmeijer/pulsarconsole/compare/v1.5.0...v1.6.0) (2026-04-11)
 
 
