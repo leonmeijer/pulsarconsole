@@ -4,13 +4,13 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
 from app.config import settings
-from app.core.security import generate_token, hash_value, TokenPair
-from app.services.auth import AuthService, OIDCConfig
+from app.core.security import generate_token, hash_value
+from app.services.auth import AuthService
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
@@ -90,8 +90,7 @@ class UserResponse(BaseModel):
     is_global_admin: bool = False
     roles: list[UserRoleInfo] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SessionInfo(BaseModel):
@@ -143,9 +142,9 @@ async def get_providers(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> ProvidersResponse:
     """Get available authentication providers."""
-    from app.repositories.oidc_provider import OIDCProviderRepository
-    from app.repositories.environment import EnvironmentRepository
     from app.core.logging import get_logger
+    from app.repositories.environment import EnvironmentRepository
+    from app.repositories.oidc_provider import OIDCProviderRepository
     logger = get_logger(__name__)
 
     oidc_repo = OIDCProviderRepository(db)
@@ -154,11 +153,11 @@ async def get_providers(
     provider_infos = []
 
     # Check global OIDC config from environment variables first
-    logger.debug("Checking global OIDC config", 
-                 enabled=settings.oidc_enabled, 
-                 issuer=settings.oidc_issuer_url, 
+    logger.debug("Checking global OIDC config",
+                 enabled=settings.oidc_enabled,
+                 issuer=settings.oidc_issuer_url,
                  client_id=settings.oidc_client_id)
-    
+
     if settings.oidc_enabled and settings.oidc_issuer_url and settings.oidc_client_id:
         provider_infos.append(
             OIDCProviderInfo(
@@ -186,7 +185,7 @@ async def get_providers(
 
     # Auth is required if any provider is configured (global or per-environment)
     auth_required = len(provider_infos) > 0
-    
+
     logger.debug("Final providers list", count=len(provider_infos), auth_required=auth_required)
 
     return ProvidersResponse(
@@ -311,7 +310,7 @@ async def handle_callback(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Authentication failed: {str(e)}",
+            detail=f"Authentication failed: {e!s}",
         )
 
 
@@ -538,7 +537,7 @@ async def revoke_all_other_sessions(
 
     session_service = SessionService(db)
     current_token_hash = hash_value(token)
-    
+
     count = await session_service.revoke_other_user_sessions(user.id, current_token_hash)
 
     return {
@@ -602,13 +601,13 @@ async def update_theme_preference(
 
     # Update user preferences
     user_repo = UserRepository(db)
-    
+
     update_data = {}
     if theme_request.theme is not None:
         update_data["theme_preference"] = theme_request.theme
     if theme_request.mode is not None:
         update_data["mode"] = theme_request.mode
-    
+
     if update_data:
         # Direct update via repository
         user.theme_preference = theme_request.theme if theme_request.theme is not None else user.theme_preference

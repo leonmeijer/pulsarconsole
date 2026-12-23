@@ -32,7 +32,7 @@ spec:
     - name: latest
       from:
         kind: DockerImage
-        name: ghcr.io/leonmeijer/pulsar-console-frontend:latest
+        name: ghcr.io/leonmeijer/pulsar-console-ui:latest
       importPolicy:
         scheduled: true
       referencePolicy:

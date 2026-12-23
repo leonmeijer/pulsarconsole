@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { LogIn, Shield, AlertCircle, Loader2 } from 'lucide-react';
@@ -12,26 +12,23 @@ export default function LoginPage() {
   const { isAuthenticated, isLoading, authRequired, providers, login, handleCallback } = useAuth();
 
   const [selectedProvider, setSelectedProvider] = useState<string>('');
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const code = searchParams.get('code');
+  const state = searchParams.get('state');
+  const callbackError = searchParams.get('error');
+  const handledCode = useRef<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(Boolean(code && state && !callbackError));
+  const [error, setError] = useState<string | null>(
+    callbackError ? searchParams.get('error_description') || callbackError : null
+  );
 
   // Get the redirect destination
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
 
   // Check for OAuth callback parameters
   useEffect(() => {
-    const code = searchParams.get('code');
-    const state = searchParams.get('state');
-    const errorParam = searchParams.get('error');
-    const errorDescription = searchParams.get('error_description');
-
-    if (errorParam) {
-      setError(errorDescription || errorParam);
-      return;
-    }
-
-    if (code && state) {
-      setIsLoggingIn(true);
+    if (code && state && !callbackError && handledCode.current !== code) {
+      // An OAuth code is single-use, including during Strict Mode effect replays.
+      handledCode.current = code;
       handleCallback(code, state)
         .then(() => {
           toast.success('Login successful');
@@ -42,7 +39,7 @@ export default function LoginPage() {
           setIsLoggingIn(false);
         });
     }
-  }, [searchParams, handleCallback, navigate, from]);
+  }, [code, state, callbackError, handleCallback, navigate, from]);
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -71,7 +68,7 @@ export default function LoginPage() {
     try {
       const redirectUri = `${window.location.origin}/login`;
       const authUrl = await login(provider, redirectUri);
-      window.location.href = authUrl;
+      window.location.assign(authUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to initiate login');
       setIsLoggingIn(false);

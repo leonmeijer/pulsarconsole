@@ -31,7 +31,7 @@ async def close_redis() -> None:
     """Close Redis connection pool."""
     global _redis_pool
     if _redis_pool is not None:
-        await _redis_pool.close()
+        await _redis_pool.aclose()
         _redis_pool = None
 
 
@@ -119,7 +119,8 @@ class CacheTTL:
 async def cache_get(key: str) -> str | None:
     """Get value from cache."""
     async with get_redis_context() as r:
-        return await r.get(key)
+        value = await r.get(key)
+        return value.decode("utf-8") if isinstance(value, bytes) else value
 
 
 async def cache_set(key: str, value: str, ttl: int | None = None) -> None:

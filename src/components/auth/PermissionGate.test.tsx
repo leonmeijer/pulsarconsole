@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
-import PermissionGate, { usePermission, withPermission } from './PermissionGate';
+import PermissionGate from './PermissionGate';
+import { usePermission } from './usePermission';
+import { withPermission } from './withPermission';
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 

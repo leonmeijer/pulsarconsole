@@ -216,7 +216,8 @@ interface SessionCardProps {
 
 function SessionCard({ session, isCurrent, onRevoke }: SessionCardProps) {
   const { device, browser, icon: DeviceIcon } = parseUserAgent(session.user_agent);
-  const isExpiringSoon = new Date(session.expires_at).getTime() - Date.now() < 24 * 60 * 60 * 1000;
+  const [now] = useState(Date.now);
+  const isExpiringSoon = new Date(session.expires_at).getTime() - now < 24 * 60 * 60 * 1000;
 
   return (
     <div className="p-4 hover:bg-white/5 transition-colors">

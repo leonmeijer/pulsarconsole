@@ -23,8 +23,8 @@ vi.mock('@/context/AuthContext', () => ({
 }));
 
 // Mock LoadingSpinner
-vi.mock('@/components/shared', () => ({
-    LoadingSpinner: ({ size }: { size: string }) => (
+vi.mock('@/components/shared/LoadingSpinner', () => ({
+    default: ({ size }: { size: string }) => (
         <div data-testid="loading-spinner" data-size={size}>Loading...</div>
     ),
 }));

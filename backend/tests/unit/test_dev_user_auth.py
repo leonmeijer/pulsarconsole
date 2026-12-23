@@ -7,7 +7,6 @@ These tests ensure that:
 """
 
 import pytest
-import pytest_asyncio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,7 +35,7 @@ class TestDevUserCreation:
     @pytest.mark.asyncio
     async def test_dev_user_has_global_admin_flag(self, db_session: AsyncSession):
         """Test that dev user is created with is_global_admin=True.
-        
+
         This is critical - without this flag, the user cannot access any
         endpoints when no environments/roles exist yet.
         """
@@ -67,7 +66,7 @@ class TestDevUserCreation:
         self, db_session: AsyncSession
     ):
         """Test that existing dev user without global_admin gets the flag set.
-        
+
         This handles migration case where user exists but flag was not set.
         """
         # Create user without global admin flag
@@ -100,17 +99,15 @@ class TestDevUserApiAccess:
     async def test_environment_endpoint_accessible(self, async_client):
         """Test that environment list endpoint is accessible without auth."""
         response = await async_client.get("/api/v1/environment/all")
-        
-        # Should not return 401 Unauthorized
-        assert response.status_code != 401, (
-            "Environment endpoint should be accessible when OIDC is disabled"
-        )
+
+        assert response.status_code == 200
+        assert response.json() == {"environments": [], "total": 0}
 
     @pytest.mark.asyncio
     async def test_health_endpoint_accessible(self, async_client):
         """Test that health endpoint is accessible."""
         response = await async_client.get("/health")
-        
+
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "healthy"
@@ -124,7 +121,7 @@ class TestDevUserWithNoRoles:
         self, db_session: AsyncSession
     ):
         """Test that dev user is functional even when no superuser role exists.
-        
+
         This is the bootstrap case - no environments means no roles,
         but the global_admin flag should grant full access.
         """
@@ -142,6 +139,6 @@ class TestDevUserWithNoRoles:
             select(UserRole).where(UserRole.user_id == user.id)
         )
         roles = result.scalars().all()
-        
+
         # Should have no roles but still work due to global_admin
         assert len(roles) == 0

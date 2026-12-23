@@ -1,4 +1,4 @@
-import { type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, forwardRef, useId } from "react";
+import { type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes, forwardRef, useId } from "react";
 import { cn } from "@/lib/utils";
 import { AlertCircle, CheckCircle, Info } from "lucide-react";
 
@@ -21,7 +21,7 @@ interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement>, For
     as: "textarea";
 }
 
-interface SelectProps extends InputHTMLAttributes<HTMLSelectElement>, FormFieldBaseProps {
+interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement>, FormFieldBaseProps {
     as: "select";
     options: { value: string; label: string }[];
 }
@@ -72,23 +72,23 @@ const FormField = forwardRef<HTMLInputElement | HTMLTextAreaElement | HTMLSelect
                     hasHint && hintId
                 ) || undefined,
                 "aria-required": required,
+                required,
             };
 
             if (as === "textarea") {
-                const { as: _, options, ...textareaProps } = props as TextareaProps & { options?: unknown };
                 return (
                     <textarea
                         ref={ref as React.Ref<HTMLTextAreaElement>}
                         id={inputId}
                         className={cn(baseInputClasses, "min-h-[100px] resize-y")}
                         {...ariaProps}
-                        {...textareaProps}
+                        {...inputProps as TextareaProps}
                     />
                 );
             }
 
             if (as === "select") {
-                const { as: _, options, ...selectProps } = props as SelectProps;
+                const { options, ...selectProps } = inputProps as SelectProps;
                 return (
                     <select
                         ref={ref as React.Ref<HTMLSelectElement>}
@@ -106,14 +106,13 @@ const FormField = forwardRef<HTMLInputElement | HTMLTextAreaElement | HTMLSelect
                 );
             }
 
-            const { as: _, options, ...inputOnlyProps } = props as InputProps & { options?: unknown };
             return (
                 <input
                     ref={ref as React.Ref<HTMLInputElement>}
                     id={inputId}
                     className={baseInputClasses}
                     {...ariaProps}
-                    {...inputOnlyProps}
+                    {...inputProps as InputProps}
                 />
             );
         };

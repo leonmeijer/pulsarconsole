@@ -1,32 +1,12 @@
-# Git
-.git
-.github
-.gitlab-ci.yml
-
-# Dependencies
-node_modules
-
-# Build output
-dist
-coverage
-
-# Backend (separate build context)
-backend
-
-# Kubernetes/OpenShift
-k8s
-openshift
-
-# Documentation
-docs
-*.md
-
-# Environment files
-.env
-.env.*
-!.env.example
-
-# Development
-Makefile
-_local
-*.log
+# Only send frontend build inputs. Keep local checkouts and credentials out.
+**
+!package.json
+!package-lock.json
+!tsconfig*.json
+!vite.config.ts
+!index.html
+!src/
+!src/**
+!public/
+!public/**
+!nginx-frontend.conf

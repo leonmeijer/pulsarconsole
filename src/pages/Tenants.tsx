@@ -36,7 +36,7 @@ export default function TenantsPage() {
             toast.success(`Tenant '${newTenantName}' created`);
             setNewTenantName("");
             setShowCreate(false);
-        } catch (error) {
+        } catch {
             toast.error("Failed to create tenant");
         }
     };
@@ -46,7 +46,7 @@ export default function TenantsPage() {
         try {
             await deleteTenant.mutateAsync(name);
             toast.success(`Tenant '${name}' deleted`);
-        } catch (error) {
+        } catch {
             toast.error("Failed to delete tenant. It may have namespaces.");
         }
     };
@@ -168,6 +168,7 @@ export default function TenantsPage() {
                                         <button
                                             onClick={() => handleDelete(tenant.name)}
                                             className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                                            aria-label={`Delete ${tenant.name}`}
                                             title="Delete"
                                         >
                                             <Trash2 size={18} className="text-muted-foreground hover:text-red-400" />

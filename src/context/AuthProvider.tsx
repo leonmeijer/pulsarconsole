@@ -1,76 +1,6 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import api from '../api/client';
-
-// =============================================================================
-// Types
-// =============================================================================
-
-export interface UserRole {
-  id: string;
-  name: string;
-}
-
-export interface User {
-  id: string;
-  email: string;
-  display_name: string | null;
-  avatar_url: string | null;
-  is_active: boolean;
-  is_global_admin?: boolean;
-  roles?: UserRole[];
-}
-
-export interface AuthTokens {
-  access_token: string;
-  refresh_token: string;
-  token_type: string;
-  expires_in: number;
-}
-
-export interface OIDCProvider {
-  id: string;
-  name: string;
-  issuer_url: string;
-  login_url?: string;
-}
-
-export interface AuthState {
-  user: User | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  authRequired: boolean;
-  providers: OIDCProvider[];
-  hasAccess: boolean; // User has at least one role or is superuser
-}
-
-interface AuthContextType extends AuthState {
-  login: (environmentId: string, redirectUri: string) => Promise<string>;
-  handleCallback: (code: string, state: string) => Promise<void>;
-  logout: () => Promise<void>;
-  refreshAuth: () => Promise<void>;
-  checkPermission: (action: string, resourceLevel: string, resourcePath?: string) => Promise<boolean>;
-}
-
-// =============================================================================
-// Storage Keys
-// =============================================================================
-
-const STORAGE_KEYS = {
-  ACCESS_TOKEN: 'pulsar_console_access_token',
-  REFRESH_TOKEN: 'pulsar_console_refresh_token',
-  USER: 'pulsar_console_user',
-  TOKEN_EXPIRY: 'pulsar_console_token_expiry',
-};
-
-// =============================================================================
-// Context
-// =============================================================================
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-// =============================================================================
-// Provider
-// =============================================================================
+import { AuthContext, STORAGE_KEYS, type AuthContextType, type AuthTokens, type OIDCProvider, type User } from './AuthContext';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(() => {
@@ -156,7 +86,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const response = await api.get<{ providers: OIDCProvider[]; auth_required: boolean }>(
         '/api/v1/auth/providers'
       );
-      console.log('Auth providers response:', response.data);
       setProviders(response.data.providers);
       setAuthRequired(response.data.auth_required);
     } catch (error) {
@@ -170,7 +99,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Initialize auth state
   useEffect(() => {
     const initAuth = async () => {
-      console.log('initAuth starting...');
       setIsLoading(true);
 
       // Fetch providers first
@@ -317,24 +245,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-// =============================================================================
-// Hook
-// =============================================================================
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-}
-
-// =============================================================================
-// Helper to get token for API client
-// =============================================================================
-
-export function getStoredAccessToken(): string | null {
-  return localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
 }

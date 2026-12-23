@@ -1,14 +1,13 @@
 """API dependencies for dependency injection."""
 
-from typing import Annotated, AsyncGenerator
-from uuid import UUID
+from collections.abc import AsyncGenerator
+from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import async_session_factory
-from app.core.security import verify_access_token, hash_value
+from app.core.database import get_db as get_db
 from app.models.user import User
 from app.services import (
     AuditService,
@@ -22,9 +21,9 @@ from app.services import (
     TenantService,
     TopicService,
 )
-from app.services.notification import NotificationService
-from app.services.cache import cache_service
 from app.services.auth import AuthService
+from app.services.cache import cache_service
+from app.services.notification import NotificationService
 from app.services.pulsar_auth import PulsarAuthService
 
 # Security scheme for OpenAPI
@@ -42,7 +41,8 @@ async def has_superuser_access(user: User, db: AsyncSession) -> bool:
     if user.is_global_admin:
         return True
 
-    from sqlalchemy import select, exists
+    from sqlalchemy import exists, select
+
     from app.models.role import Role
     from app.models.user_role import UserRole
 
@@ -61,19 +61,6 @@ async def has_superuser_access(user: User, db: AsyncSession) -> bool:
         )
     )
     return result.scalar() or False
-
-
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """Get database session."""
-    async with async_session_factory() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-        finally:
-            await session.close()
 
 
 async def get_cache() -> CacheService:
@@ -237,11 +224,11 @@ async def get_current_user(
     Raises HTTPException 401 if not authenticated.
     """
     from app.config import settings
-    
+
     # Development bypass: return a dev user if OIDC is not enabled
     if not settings.oidc_enabled:
         return await _get_or_create_dev_user(db)
-    
+
     token = None
 
     # Try Bearer token first
@@ -284,19 +271,20 @@ async def get_current_user(
 async def _get_or_create_dev_user(db: AsyncSession) -> User:
     """Get or create a SYSTEM user when auth is disabled."""
     from sqlalchemy import select
+
     from app.models.role import Role
     from app.models.user_role import UserRole
-    
+
     SYSTEM_USER_EMAIL = "system@localhost"
     SYSTEM_USER_SUBJECT = "system"
     SYSTEM_USER_ISSUER = "local"
-    
+
     # Check if system user exists
     result = await db.execute(
         select(User).where(User.email == SYSTEM_USER_EMAIL)
     )
     user = result.scalar_one_or_none()
-    
+
     if not user:
         user = User(
             email=SYSTEM_USER_EMAIL,
@@ -312,20 +300,20 @@ async def _get_or_create_dev_user(db: AsyncSession) -> User:
         # Ensure existing dev user has global admin
         user.is_global_admin = True
         await db.flush()
-    
+
     # Check if user has any roles
     role_check = await db.execute(
         select(UserRole).where(UserRole.user_id == user.id).limit(1)
     )
     has_roles = role_check.scalar_one_or_none() is not None
-    
+
     if not has_roles:
         # Assign superuser role if exists
         role_result = await db.execute(
             select(Role).where(Role.name == "superuser").limit(1)
         )
         superuser_role = role_result.scalar_one_or_none()
-        
+
         if superuser_role:
             user_role = UserRole(
                 user_id=user.id,
@@ -333,7 +321,7 @@ async def _get_or_create_dev_user(db: AsyncSession) -> User:
             )
             db.add(user_role)
             await db.flush()
-    
+
     return user
 
 
@@ -428,6 +416,7 @@ async def has_any_role(user: User, db: AsyncSession) -> bool:
     not have access to the system.
     """
     from sqlalchemy import select
+
     from app.models.user_role import UserRole
 
     result = await db.execute(
@@ -450,7 +439,7 @@ async def get_current_approved_user(
     Raises HTTPException 403 if user is not approved.
     """
     from app.config import settings
-    
+
     # Skip check for global admins or when OIDC is disabled (dev mode)
     if current_user.is_global_admin or not settings.oidc_enabled:
         return current_user
@@ -458,7 +447,7 @@ async def get_current_approved_user(
     # Global admins are always approved
     if current_user.is_global_admin:
         return current_user
-    
+
     if not await has_any_role(current_user, db):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -492,8 +481,8 @@ def require_permission(
             return current_user
 
         from app.models.permission import PermissionAction, ResourceLevel
-        from app.repositories.user_role import UserRoleRepository
         from app.repositories.environment import EnvironmentRepository
+        from app.repositories.user_role import UserRoleRepository
 
         # Get active environment
         env_repo = EnvironmentRepository(db)

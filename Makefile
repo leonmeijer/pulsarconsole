@@ -44,23 +44,23 @@ help:
 # =============================================================================
 
 install:
-	cd backend && pip install .
+	cd backend && uv sync --locked --no-dev
 
 dev-install:
-	cd backend && pip install -e ".[dev]"
+	cd backend && uv sync --locked --extra dev
 
 # =============================================================================
 # Development
 # =============================================================================
 
 run:
-	cd backend && uvicorn app.main:app --reload --port 8000
+	cd backend && uv run --locked --extra dev uvicorn app.main:app --reload --port 8000
 
 run-worker:
-	cd backend && celery -A app.worker.celery_app worker --loglevel=info
+	cd backend && uv run --locked --extra dev celery -A app.worker.celery_app worker --loglevel=info
 
 run-beat:
-	cd backend && celery -A app.worker.celery_app beat --loglevel=info
+	cd backend && uv run --locked --extra dev celery -A app.worker.celery_app beat --loglevel=info
 
 run-frontend:
 	npm run dev
@@ -70,48 +70,48 @@ run-frontend:
 # =============================================================================
 
 lint:
-	cd backend && ruff check .
-	cd backend && mypy app/
+	cd backend && uv run --locked --extra dev ruff check .
+	cd backend && uv run --locked --extra dev mypy app/
 
 format:
-	cd backend && ruff format .
-	cd backend && ruff check --fix .
+	cd backend && uv run --locked --extra dev ruff format .
+	cd backend && uv run --locked --extra dev ruff check --fix .
 
 test:
-	cd backend && pytest
+	cd backend && uv run --locked --extra dev pytest
 
 test-cov:
-	cd backend && pytest --cov=app --cov-report=html --cov-report=term
+	cd backend && uv run --locked --extra dev pytest --cov=app --cov-report=html --cov-report=term
 
 # =============================================================================
 # Database
 # =============================================================================
 
 migrate:
-	cd backend && alembic upgrade head
+	cd backend && uv run --locked --extra dev alembic upgrade head
 
 migrate-create:
 	@read -p "Migration message: " msg; \
-	cd backend && alembic revision --autogenerate -m "$$msg"
+	cd backend && uv run --locked --extra dev alembic revision --autogenerate -m "$$msg"
 
 migrate-down:
-	cd backend && alembic downgrade -1
+	cd backend && uv run --locked --extra dev alembic downgrade -1
 
 # =============================================================================
 # Docker
 # =============================================================================
 
 docker-up:
-	docker compose up -d postgres redis pulsar
+	docker compose --profile standalone up -d postgres redis pulsar
 
 docker-down:
-	docker compose down
+	docker compose --profile full --profile standalone down
 
 docker-logs:
-	docker compose logs -f
+	docker compose --profile full --profile standalone logs -f
 
 docker-full:
-	docker compose --profile full up -d
+	docker compose --profile standalone --profile full up -d
 
 docker-clean:
 	docker compose down -v --remove-orphans

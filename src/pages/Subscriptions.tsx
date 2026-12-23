@@ -269,7 +269,7 @@ export default function SubscriptionsPage() {
             setInitialPosition('latest');
             setReplicated(false);
             setShowCreate(false);
-        } catch (error) {
+        } catch {
             toast.error("Failed to create subscription");
         }
     };
@@ -287,7 +287,7 @@ export default function SubscriptionsPage() {
                 await skipAll.mutateAsync({});
                 toast.success(`Skipped all messages for '${subscription.name}'`);
                 refetch();
-            } catch (error) {
+            } catch {
                 toast.error("Failed to skip messages");
             }
         };

@@ -1,13 +1,16 @@
 """Application configuration management using Pydantic Settings."""
 
-from functools import lru_cache
-from typing import Literal
+import json
 import os
 import subprocess
-import json
+from functools import lru_cache
+from typing import Literal
 
+from dotenv import load_dotenv
 from pydantic import Field, computed_field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+load_dotenv()
 
 
 class Settings(BaseSettings):
@@ -39,7 +42,7 @@ class Settings(BaseSettings):
     # Database (PostgreSQL)
     # -------------------------------------------------------------------------
     database_url: str = Field(
-        default="postgresql+asyncpg://pulsar:pulsar@localhost:5432/pulsar_console"
+        default="postgresql+asyncpg://pulsar:pulsar@localhost:5434/pulsar_console"
     )
     database_pool_size: int = Field(default=3)
     database_max_overflow: int = Field(default=5)
