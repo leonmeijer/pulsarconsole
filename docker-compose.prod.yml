@@ -9,33 +9,17 @@
 #   - JWT_SECRET_KEY: Independent signing key
 #   - SECRET_KEY: Generate with `openssl rand -hex 32`
 #   - PULSAR_ADMIN_URL: Your Pulsar cluster admin URL
-#   - POSTGRES_PASSWORD: Database password
+#   - INDENTIADB_URL and INDENTIADB_TOKEN: protected, dedicated CE endpoint
+#   - VERSION: published v2 image tag
 #   - REDIS_PASSWORD: Redis password (optional)
 # =============================================================================
 
 services:
   # ==========================================================================
-  # Database Migrations (runs once at startup)
-  # ==========================================================================
-  migrate:
-    image: ghcr.io/leonmeijer/pulsar-console-api:${VERSION:-latest}
-    entrypoint: ["alembic", "upgrade", "head"]
-    healthcheck:
-      disable: true
-    environment:
-      - DATABASE_URL=postgresql+asyncpg://pulsar@postgres:5432/pulsar_console
-      - PGPASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - pulsar-console
-
-  # ==========================================================================
   # Pulsar Console API
   # ==========================================================================
   api:
-    image: ghcr.io/leonmeijer/pulsar-console-api:${VERSION:-latest}
+    image: ghcr.io/leonmeijer/pulsar-console-api:${VERSION:?Set VERSION to a v2 image tag}
     entrypoint: []
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
@@ -46,8 +30,9 @@ services:
       - DEBUG=false
       - LOG_LEVEL=INFO
       - LOG_FORMAT=json
-      - DATABASE_URL=postgresql+asyncpg://pulsar@postgres:5432/pulsar_console
-      - PGPASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}
+      - INDENTIADB_URL=${INDENTIADB_URL:?Set the protected CE URL}
+      - INDENTIADB_TOKEN=${INDENTIADB_TOKEN:?Set INDENTIADB_TOKEN via BWS}
+      - INDENTIADB_NAMESPACE=${INDENTIADB_NAMESPACE:-pulsar-console}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/1
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-}@redis:6379/2
@@ -58,19 +43,15 @@ services:
       - PULSAR_AUTH_TOKEN=${PULSAR_AUTH_TOKEN:-}
       - WORKERS=4
       # OIDC Authentication (set to true for production)
-      - OIDC_ENABLED=${OIDC_ENABLED:-false}
+      - OIDC_ENABLED=${OIDC_ENABLED:-true}
       - OIDC_ISSUER_URL=${OIDC_ISSUER_URL:-}
       - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
       - OIDC_USE_PKCE=${OIDC_USE_PKCE:-true}
     depends_on:
-      migrate:
-        condition: service_completed_successfully
-      postgres:
-        condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/ready"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -91,7 +72,7 @@ services:
   # Celery Worker
   # ==========================================================================
   worker:
-    image: ghcr.io/leonmeijer/pulsar-console-api:${VERSION:-latest}
+    image: ghcr.io/leonmeijer/pulsar-console-api:${VERSION:?Set VERSION to a v2 image tag}
     entrypoint: []
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info", "--concurrency=4"]
     healthcheck:
@@ -102,8 +83,9 @@ services:
       retries: 3
     environment:
       - APP_ENV=production
-      - DATABASE_URL=postgresql+asyncpg://pulsar@postgres:5432/pulsar_console
-      - PGPASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}
+      - INDENTIADB_URL=${INDENTIADB_URL:?Set the protected CE URL}
+      - INDENTIADB_TOKEN=${INDENTIADB_TOKEN:?Set INDENTIADB_TOKEN via BWS}
+      - INDENTIADB_NAMESPACE=${INDENTIADB_NAMESPACE:-pulsar-console}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/1
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-}@redis:6379/2
@@ -113,8 +95,6 @@ services:
       - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
       - PULSAR_AUTH_TOKEN=${PULSAR_AUTH_TOKEN:-}
     depends_on:
-      migrate:
-        condition: service_completed_successfully
       redis:
         condition: service_healthy
     restart: unless-stopped
@@ -133,15 +113,16 @@ services:
   # Celery Beat
   # ==========================================================================
   beat:
-    image: ghcr.io/leonmeijer/pulsar-console-api:${VERSION:-latest}
+    image: ghcr.io/leonmeijer/pulsar-console-api:${VERSION:?Set VERSION to a v2 image tag}
     entrypoint: []
     command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info"]
     healthcheck:
       disable: true
     environment:
       - APP_ENV=production
-      - DATABASE_URL=postgresql+asyncpg://pulsar@postgres:5432/pulsar_console
-      - PGPASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}
+      - INDENTIADB_URL=${INDENTIADB_URL:?Set the protected CE URL}
+      - INDENTIADB_TOKEN=${INDENTIADB_TOKEN:?Set INDENTIADB_TOKEN via BWS}
+      - INDENTIADB_NAMESPACE=${INDENTIADB_NAMESPACE:-pulsar-console}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/1
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-}@redis:6379/2
@@ -160,7 +141,7 @@ services:
   # Frontend
   # ==========================================================================
   frontend:
-    image: ghcr.io/leonmeijer/pulsar-console-ui:${VERSION:-latest}
+    image: ghcr.io/leonmeijer/pulsar-console-ui:${VERSION:?Set VERSION to a v2 image tag}
     ports:
       - "3000:8080"
     depends_on:
@@ -171,31 +152,6 @@ services:
         limits:
           cpus: '0.2'
           memory: 128M
-    networks:
-      - pulsar-console
-
-  # ==========================================================================
-  # PostgreSQL
-  # ==========================================================================
-  postgres:
-    image: postgres:19-alpine
-    environment:
-      POSTGRES_USER: pulsar
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via BWS}
-      POSTGRES_DB: pulsar_console
-    volumes:
-      - postgres_data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pulsar -d pulsar_console"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          cpus: '1'
-          memory: 1G
     networks:
       - pulsar-console
 
@@ -244,7 +200,6 @@ services:
       - with-nginx
 
 volumes:
-  postgres_data:
   redis_data:
 
 networks:

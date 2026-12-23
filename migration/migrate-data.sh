@@ -136,7 +136,7 @@ mv "$backup/redis.tar.partial" "$backup/redis.tar"
 # Build from this checkout unless the operator supplied the matching release image.
 image=${MIGRATION_IMAGE:-}
 if [[ -z $image ]]; then
-    image=$(docker build -q --build-arg "PYTHON_IMAGE=${PYTHON_IMAGE:-docker.io/library/python:3.15-slim}" "$root/backend")
+    image=$(docker build -q --build-arg "PYTHON_IMAGE=${PYTHON_IMAGE:-docker.io/library/python:3.15-slim}" "$root/migration/pg19")
 fi
 check_offline
 create_target "$target_volume"
@@ -174,4 +174,4 @@ docker exec "$cache" redis-cli --raw INFO server | grep -q '^redis_version:8\.' 
 [[ $(docker exec "$cache" redis-cli --raw ping) == PONG ]] || fail "Redis failed to load data"
 docker stop -t 60 "$cache" >/dev/null
 check_offline
-echo "Verified $target_volume and $redis_target. Start project $2 with the docker-compose.migrated.yml override."
+echo "Verified $target_volume and $redis_target. Continue with the offline CE import in docs/data-migration.md before starting $2."

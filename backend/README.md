@@ -4,14 +4,13 @@ Modern FastAPI backend for Apache Pulsar Console.
 
 ## Quick Start
 
-Use Python 3.15, uv and the BWS CLI. See the [root guide](../README.md#quick-start) for the PostgreSQL 19 upgrade and container configuration.
+Use Python 3.15, uv and the BWS CLI. See the [root guide](../README.md#quick-start) for the v2 data migration and container configuration.
 
-Run from the repository root. Start the API, worker and scheduler in separate terminals. The development PostgreSQL service listens on port 5434.
+Run from the repository root. Start the API, worker and scheduler in separate terminals. The [CE storage guide](../docs/indentiadb.md) describes the local endpoint on port 7001, production configuration and graph layout.
 
 ```bash
-make docker-up
+bws run -- make docker-up
 make dev-install
-bws run -- make migrate
 bws run -- make run
 bws run -- make run-worker
 bws run -- make run-beat
@@ -46,7 +45,7 @@ backend/
 │   │       ├── messages.py
 │   │       └── audit.py
 │   │
-│   ├── models/              # SQLAlchemy models
+│   ├── models/              # Pydantic resources
 │   │   ├── __init__.py
 │   │   ├── base.py
 │   │   ├── environment.py
@@ -107,11 +106,6 @@ backend/
 │       ├── logging.py
 │       └── error_handler.py
 │
-├── alembic/                 # Database migrations
-│   ├── env.py
-│   ├── script.py.mako
-│   └── versions/
-│
 ├── tests/                   # Test suite
 │   ├── __init__.py
 │   ├── conftest.py
@@ -120,7 +114,6 @@ backend/
 │   └── property/
 │
 ├── pyproject.toml           # Project configuration
-├── alembic.ini              # Alembic configuration
 ├── Dockerfile
 ├── .env.example
 └── README.md
@@ -128,7 +121,7 @@ backend/
 
 ## Testing and quality
 
-From the repository root, use `bws run -- make test` or `bws run -- make test-cov`. Run `make lint` for Ruff and strict mypy checks. To install only runtime dependencies from `backend/uv.lock`, run `make install`.
+Start a disposable CE service and set `TEST_INDENTIADB_URL` to its base URL (default in Make is `http://127.0.0.1:7001`). From the repository root, use `bws run -- make test` or `bws run -- make test-cov`. Run `make lint` for Ruff and strict mypy checks. To install only runtime dependencies from `backend/uv.lock`, run `make install`.
 
 ## License
 

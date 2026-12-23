@@ -1,0 +1,19 @@
+# Use only while staging a v1 source for the offline import.
+services:
+  # Offline source only. The v2 application never connects to this container.
+  postgres:
+    image: ${PG19_IMAGE:-postgres:19-alpine}
+    profiles: [migration]
+    network_mode: none
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pulsar", "-d", "pulsar_console"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+volumes:
+  postgres_data:
+    name: ${COMPOSE_PROJECT_NAME}_postgres_data_pg19
+    external: true

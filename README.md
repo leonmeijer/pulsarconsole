@@ -121,11 +121,11 @@ Instantly find topics, subscriptions, consumers, and brokers.
 
 ### Prerequisites
 
-Use Node.js 26 LTS, Python 3.15, uv, Docker Compose v2.24 or newer and the Bitwarden Secrets Manager CLI. The development stack includes PostgreSQL 19 and Redis 8. The optional `standalone` profile runs Pulsar 5.0.2.
+Use Node.js 26 LTS, Python 3.15, uv, Docker Compose v2.24 or newer and the Bitwarden Secrets Manager CLI. The development stack includes IndentiaDB Community Edition and Redis 8. The optional `standalone` profile runs Pulsar 5.0.2.
 
 ### Upgrading an existing installation
 
-**Before starting the new images**, follow the [Compose data migration guide](docs/data-migration.md) for PostgreSQL 16 → 19 and Redis 7 → 8. The offline migration creates backups, verifies both new volumes and runs Alembic. Retain the original volumes and the same BWS encryption key. Use the `docker-compose.migrated.yml` override on every subsequent Compose invocation for that installation. Never use `down -v` as an upgrade step.
+**Before starting the new images**, follow the [Compose data migration guide](docs/data-migration.md) for the offline move to IndentiaDB CE. The guide covers PostgreSQL 16 → 19 staging and Redis 7 → 8, as well as installations already at the final v1 schema. It verifies the imported data before switching namespaces. Retain the original volumes and the same BWS encryption key. Use the `docker-compose.migrated.yml` override on every subsequent Compose invocation for that installation. Never use `down -v` as an upgrade step.
 
 The frontend now listens on container port 8080. The Compose URL stays at http://localhost:3000. Release images come from GHCR. Set `VERSION` to a published tag containing these changes before using production Compose.
 
@@ -134,16 +134,13 @@ The frontend now listens on container port 8080. The Compose URL stays at http:/
 Clone the repository and run the following from the project root. Keep secrets in BWS. Local .env files may contain references such as `JWT_SECRET_KEY=bws://<SECRET_ID>`. Use matching environment variable names for BWS injection. Keep the existing encryption key when upgrading.
 
 ```bash
-git clone https://github.com/leonmeijer/pulsarconsole.git
-cd pulsarconsole
 npm ci
 make dev-install
-make docker-up
-bws run -- make migrate
+bws run -- make docker-up
 bws run -- make run
 ```
 
-The backend defaults to the development PostgreSQL port 5434. Existing `DATABASE_URL` settings take precedence. In a second terminal run `npm run dev` and open http://localhost:5173. To use an external broker, start only `docker compose up -d postgres redis` and configure `PULSAR_ADMIN_URL`.
+The backend defaults to the local CE endpoint at http://127.0.0.1:7001. The first start initializes the graph automatically. See [CE storage and recovery](docs/indentiadb.md). In a second terminal run `npm run dev` and open http://localhost:5173. To use an external broker, start only `bws run -- docker compose up -d indentiadb redis` and configure `PULSAR_ADMIN_URL`.
 
 ### Full stack in Docker
 
@@ -166,7 +163,7 @@ The build runs the native TypeScript 7 compiler through the `typescript-compiler
 
 ### Production Compose
 
-Configure BWS entries for `POSTGRES_PASSWORD`, `SECRET_KEY`, `JWT_SECRET_KEY` and `ENCRYPTION_KEY`. Supply the broker URL and configure OIDC before exposing the service. Without OIDC, the console runs with development administrator access. Use an existing TLS reverse proxy for public traffic.
+Set `VERSION` to a published v2 tag and `INDENTIADB_URL` to a dedicated CE service behind an authenticated HTTPS gateway. Configure BWS entries for `INDENTIADB_TOKEN`, `SECRET_KEY`, `JWT_SECRET_KEY` and `ENCRYPTION_KEY`. Supply the broker URL and configure OIDC before exposing the service. Without OIDC, the console runs with development administrator access. Use an existing TLS reverse proxy for public traffic.
 
 ```bash
 bws run -- docker compose -f docker-compose.prod.yml up -d
@@ -519,7 +516,10 @@ curl -H "Authorization: Bearer <token>" \
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `DATABASE_URL` | PostgreSQL connection string | — |
+| `INDENTIADB_URL` | IndentiaDB CE base URL | `http://127.0.0.1:7001` |
+| `INDENTIADB_NAMESPACE` | Prefix for the installation’s graphs | `pulsar-console` |
+| `INDENTIADB_TOKEN` | Bearer token from BWS for the protected endpoint | — |
+| `INDENTIADB_TIMEOUT` | HTTP timeout in seconds | `30` |
 | `REDIS_URL` | Redis connection string | — |
 | `JWT_SECRET_KEY` | JWT signing key | — |
 | `OIDC_ENABLED` | Enable OIDC authentication | `false` |
@@ -549,7 +549,7 @@ See `backend/.env.example` for the complete list.
 
 ### Backend
 - Python 3.15 with FastAPI
-- SQLAlchemy with async PostgreSQL
+- IndentiaDB Community Edition via asynchronous SPARQL queries and updates
 - Redis for caching
 - Celery for background tasks
 
@@ -571,7 +571,8 @@ pulsarconsole/
 │   │   ├── models/       # Database models
 │   │   ├── middleware/   # Auth & RBAC middleware
 │   │   └── worker/       # Celery tasks
-│   └── alembic/          # Database migrations
+│   └── tests/             # API and CE integration tests
+├── migration/             # Offline v1 import tools
 ├── docker-compose.yml     # Development setup
 └── docker-compose.prod.yml # Production setup
 ```
