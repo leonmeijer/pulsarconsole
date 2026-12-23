@@ -125,7 +125,7 @@ Use Node.js 26 LTS, Python 3.15, uv, Docker Compose v2.24 or newer and the Bitwa
 
 ### Upgrading an existing installation
 
-**Back up PostgreSQL before changing images.** The previous stack stored PostgreSQL 16 data at `/var/lib/postgresql/data`. PostgreSQL 19 uses a versioned directory under `/var/lib/postgresql`. Keep the old image and volume together until you have a verified logical backup. Restore into a fresh volume using [PostgreSQL's major upgrade procedure](https://www.postgresql.org/docs/19/upgrading.html), verify the restored data and run Alembic. Never use `down -v` as an upgrade step. Back up persistent Redis data before moving to Redis 8.
+**Before starting the new images**, follow the [Compose data migration guide](docs/data-migration.md) for PostgreSQL 16 → 19 and Redis 7 → 8. The offline migration creates backups, verifies both new volumes and runs Alembic. Retain the original volumes and the same BWS encryption key. Use the `docker-compose.migrated.yml` override on every subsequent Compose invocation for that installation. Never use `down -v` as an upgrade step.
 
 The frontend now listens on container port 8080. The Compose URL stays at http://localhost:3000. Release images come from GHCR. Set `VERSION` to a published tag containing these changes before using production Compose.
 
