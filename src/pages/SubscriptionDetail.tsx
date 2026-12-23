@@ -216,7 +216,7 @@ export default function SubscriptionDetailPage() {
             await deleteSubscription.mutateAsync({ subscription: subscription || "" });
             toast.success(`Subscription '${subscription}' deleted`);
             navigate(`/tenants/${tenant}/namespaces/${namespace}/topics/${topic}/subscriptions`);
-        } catch (error) {
+        } catch {
             toast.error("Failed to delete subscription");
         }
     };
@@ -226,7 +226,7 @@ export default function SubscriptionDetailPage() {
             await skipAll.mutateAsync({});
             toast.success(`Skipped all messages for '${subscription}'`);
             refetch();
-        } catch (error) {
+        } catch {
             toast.error("Failed to skip messages");
         }
     };
@@ -242,7 +242,7 @@ export default function SubscriptionDetailPage() {
             toast.success(`Cursor reset to ${new Date(timestamp).toLocaleString()}`);
             setShowResetCursor(false);
             refetch();
-        } catch (error) {
+        } catch {
             toast.error("Failed to reset cursor");
         }
     };
@@ -257,7 +257,7 @@ export default function SubscriptionDetailPage() {
             toast.success(`Skipped ${skipCount} messages`);
             setShowSkipCount(false);
             refetch();
-        } catch (error) {
+        } catch {
             toast.error("Failed to skip messages");
         }
     };

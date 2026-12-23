@@ -22,7 +22,8 @@ import {
     X,
 } from "lucide-react";
 import { useDashboardStats, useHealthStatus, useTopTenants, useBrokers, useEnvironment, queryKeys } from "@/api/hooks";
-import { MetricCard, ChartContainer, TimeSeriesChart, SimpleBarChart } from "@/components/shared";
+import MetricCard from "@/components/shared/MetricCard";
+import ChartContainer, { TimeSeriesChart, SimpleBarChart } from "@/components/shared/ChartContainer";
 import { useAutoRefresh, formatLastRefresh } from "@/hooks/useAutoRefresh";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/lib/format";
@@ -159,8 +160,8 @@ export default function DashboardPage() {
     const timeSeriesData = useMemo(() => {
         if (allTimeSeriesData.length === 0) return [];
 
-        const now = Date.now();
-        const cutoff = now - (selectedRange.seconds * 1000);
+        const latest = allTimeSeriesData[allTimeSeriesData.length - 1].timestamp;
+        const cutoff = latest - (selectedRange.seconds * 1000);
 
         // Filter by time range
         const filtered = allTimeSeriesData.filter(point => point.timestamp >= cutoff);

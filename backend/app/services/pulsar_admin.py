@@ -847,6 +847,9 @@ class PulsarAdminService:
             Load report dict with 'cpu', 'memory', 'directMemory' usage data.
         """
         response = await self._request("GET", "/admin/v2/broker-stats/load-report")
+        # Pulsar 5 standalone has no load manager and returns HTTP 204.
+        if response.status_code == 204:
+            return {}
         return self._handle_response(response, "load-report")
 
     async def get_broker_configuration(self) -> dict[str, Any] | list[str]:

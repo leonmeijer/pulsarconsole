@@ -293,24 +293,9 @@ describe('DataTable', () => {
             expect(screen.queryByText('Item B')).not.toBeInTheDocument();
         });
 
-        // Find and click the clear button (X icon)
-        const clearButton = screen.getByRole('button', { name: '' });
-        // Alternatively look for the button containing X icon
-        const buttons = screen.getAllByRole('button');
-        const xButton = buttons.find(btn => btn.querySelector('svg.lucide-x'));
-
-        if (xButton) {
-            fireEvent.click(xButton);
-            await waitFor(() => {
-                expect(screen.getByText('Item B')).toBeInTheDocument();
-            });
-        } else {
-            // If X button not found, clear manually
-            fireEvent.change(searchInput, { target: { value: '' } });
-            await waitFor(() => {
-                expect(screen.getByText('Item B')).toBeInTheDocument();
-            });
-        }
+        fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+        expect(searchInput).toHaveValue('');
+        expect(await screen.findByText('Item B')).toBeInTheDocument();
     });
 
     it('uses custom search placeholder', () => {

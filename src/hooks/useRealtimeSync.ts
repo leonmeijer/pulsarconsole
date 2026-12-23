@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getStoredAccessToken, useAuth } from '@/context/AuthContext';
 import { queryKeys } from '@/api/hooks';
@@ -10,16 +10,12 @@ import { queryKeys } from '@/api/hooks';
 export function useRealtimeSync() {
     const queryClient = useQueryClient();
     const { isAuthenticated } = useAuth();
-    const socketRef = useRef<WebSocket | null>(null);
-    const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
-        if (!isAuthenticated) {
-            if (socketRef.current) {
-                socketRef.current.close();
-            }
-            return;
-        }
+        if (!isAuthenticated) return;
+
+        let activeSocket: WebSocket | undefined;
+        let reconnectTimeout: ReturnType<typeof setTimeout> | undefined;
 
         const connect = () => {
             const token = getStoredAccessToken();
@@ -27,43 +23,35 @@ export function useRealtimeSync() {
 
             // Use wss:// if on https, otherwise ws://
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            // Use current host, assuming the API is on the same host (proxied)
-            // or use VITE_API_URL if configured for direct access
             const host = window.location.host;
-            const wsUrl = `${protocol}//${host}/api/v1/ws?token=${token}`;
+            const wsUrl = `${protocol}//${host}/api/v1/ws?token=${encodeURIComponent(token)}`;
 
-            console.log('Connecting to WebSocket...', wsUrl);
             const socket = new WebSocket(wsUrl);
-            socketRef.current = socket;
+            activeSocket = socket;
 
             socket.onmessage = (event) => {
                 try {
-                    const data = JSON.parse(event.data);
-                    console.log('Real-time event received:', data);
-
-                    handleEvent(data);
+                    handleEvent(JSON.parse(event.data));
                 } catch (e) {
                     console.error('Failed to parse WebSocket message:', e);
                 }
             };
 
             socket.onclose = (event) => {
-                console.log('WebSocket closed:', event.code, event.reason);
-                socketRef.current = null;
-                
+                activeSocket = undefined;
+
                 // Don't reconnect if closed normally or if authentication failed
                 if (event.code !== 1000 && event.code !== 4001) {
-                    reconnectTimeoutRef.current = setTimeout(connect, 5000);
+                    reconnectTimeout = setTimeout(connect, 5000);
                 }
             };
 
-            socket.onerror = (error) => {
-                console.error('WebSocket error:', error);
+            socket.onerror = () => {
                 socket.close();
             };
         };
 
-        const handleEvent = (event: any) => {
+        const handleEvent = (event: { type: string; data?: Record<string, string> }) => {
             const { type, data } = event;
 
             switch (type) {
@@ -115,16 +103,12 @@ export function useRealtimeSync() {
         connect();
 
         return () => {
-            if (socketRef.current) {
-                const socket = socketRef.current;
-                socketRef.current = null;
-                // Only close if it's not already closing or closed
-                if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
-                    socket.close(1000, 'Component unmounting');
-                }
-            }
-            if (reconnectTimeoutRef.current) {
-                clearTimeout(reconnectTimeoutRef.current);
+            clearTimeout(reconnectTimeout);
+            if (activeSocket) {
+                // A late close event must not reconnect after logout or unmount.
+                activeSocket.onclose = null;
+                activeSocket.onmessage = null;
+                activeSocket.close(1000, 'Component unmounting');
             }
         };
     }, [isAuthenticated, queryClient]);

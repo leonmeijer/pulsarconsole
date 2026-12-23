@@ -1,225 +1,114 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@/test/test-utils';
 import EnvironmentPage from './Environment';
 import { server } from '@/test/mocks/server';
 import { http, HttpResponse } from 'msw';
 
+function openForm() {
+    render(<EnvironmentPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Environment' }));
+}
+
+function fillForm() {
+    fireEvent.change(screen.getByPlaceholderText('e.g., Production'), {
+        target: { value: 'My Cluster' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('http://pulsar:8080'), {
+        target: { value: 'http://localhost:8080' },
+    });
+}
+
 describe('EnvironmentPage', () => {
     it('renders page title', () => {
         render(<EnvironmentPage />);
-
-        expect(screen.getByText('Environment')).toBeInTheDocument();
-        expect(screen.getByText(/Configure your Pulsar cluster/)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Environments' })).toBeInTheDocument();
     });
 
-    it('shows existing environment when configured', async () => {
+    it('shows the active environment when configured', async () => {
         render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByText('Production')).toBeInTheDocument();
-        });
-
+        expect(await screen.findByText('Production')).toBeInTheDocument();
+        expect(screen.getByText('Active')).toBeInTheDocument();
         expect(screen.getByText('http://localhost:8080')).toBeInTheDocument();
     });
 
-    it('shows configuration form when no environment exists', async () => {
-        // Override handler to return null
-        server.use(
-            http.get('/api/v1/environment', () => {
-                return HttpResponse.json(null);
-            })
-        );
-
+    it('opens the configuration form from the empty state', async () => {
+        server.use(http.get('*/api/v1/environment/all', () =>
+            HttpResponse.json({ environments: [] })));
         render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByText('Configure Pulsar Connection')).toBeInTheDocument();
-        });
-
+        fireEvent.click(await screen.findByText('Add Your First Environment'));
+        expect(screen.getByText('Add New Environment')).toBeInTheDocument();
         expect(screen.getByPlaceholderText('e.g., Production')).toBeInTheDocument();
-        expect(screen.getByPlaceholderText('http://localhost:8080')).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('http://pulsar:8080')).toBeInTheDocument();
     });
 
-    it('shows auth mode selector', async () => {
-        server.use(
-            http.get('/api/v1/environment', () => {
-                return HttpResponse.json(null);
-            })
-        );
-
-        render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByText('Authentication')).toBeInTheDocument();
-        });
-
-        const select = screen.getByRole('combobox');
-        expect(select).toBeInTheDocument();
+    it('opens the active environment from an edit link', async () => {
+        render(<EnvironmentPage />, { route: '/environment?edit=true' });
+        expect(await screen.findByText('Edit Environment')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('Production')).toBeDisabled();
+        expect(screen.getByDisplayValue('http://localhost:8080')).toBeInTheDocument();
+        expect(window.location.search).toBe('');
     });
 
-    it('shows token field when token auth is selected', async () => {
-        server.use(
-            http.get('/api/v1/environment', () => {
-                return HttpResponse.json(null);
-            })
-        );
-
-        render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByRole('combobox')).toBeInTheDocument();
-        });
-
-        const select = screen.getByRole('combobox');
-        fireEvent.change(select, { target: { value: 'token' } });
-
-        await waitFor(() => {
-            expect(screen.getByPlaceholderText(/authentication token/)).toBeInTheDocument();
-        });
+    it('defaults to no authentication', () => {
+        openForm();
+        expect(screen.getByRole('combobox')).toHaveValue('none');
     });
 
-    it('has test connection button', async () => {
-        server.use(
-            http.get('/api/v1/environment', () => {
-                return HttpResponse.json(null);
-            })
-        );
-
-        render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByText('Test Connection')).toBeInTheDocument();
-        });
+    it('shows the token field only for token authentication', () => {
+        openForm();
+        expect(screen.queryByPlaceholderText(/authentication token/)).toBeNull();
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'token' } });
+        expect(screen.getByPlaceholderText(/authentication token/)).toBeInTheDocument();
     });
 
-    it('has save configuration button', async () => {
-        server.use(
-            http.get('/api/v1/environment', () => {
-                return HttpResponse.json(null);
-            })
-        );
-
-        render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByText('Save Configuration')).toBeInTheDocument();
-        });
+    it('disables the connection test without an admin URL', () => {
+        openForm();
+        expect(screen.getByRole('button', { name: 'Test' })).toBeDisabled();
     });
 
-    it('tests connection successfully', async () => {
-        server.use(
-            http.get('/api/v1/environment', () => {
-                return HttpResponse.json(null);
-            })
-        );
-
-        render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByPlaceholderText('http://localhost:8080')).toBeInTheDocument();
-        });
-
-        // Enter URL
-        const urlInput = screen.getByPlaceholderText('http://localhost:8080');
-        fireEvent.change(urlInput, { target: { value: 'http://localhost:8080' } });
-
-        // Click test
-        const testButton = screen.getByText('Test Connection');
-        fireEvent.click(testButton);
-
-        await waitFor(() => {
-            expect(screen.getByText(/Connection successful/)).toBeInTheDocument();
-        });
+    it('lets the user cancel creation', async () => {
+        openForm();
+        fireEvent.click(screen.getByText('Cancel'));
+        await waitFor(() => expect(screen.queryByText('Add New Environment')).toBeNull());
     });
 
-    it('shows connectivity checkbox', async () => {
-        server.use(
-            http.get('/api/v1/environment', () => {
-                return HttpResponse.json(null);
-            })
-        );
-
-        render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByText(/Validate connectivity/)).toBeInTheDocument();
-        });
-
-        const checkbox = screen.getByRole('checkbox');
-        expect(checkbox).toBeChecked();
+    it('tests the connection successfully', async () => {
+        openForm();
+        fillForm();
+        fireEvent.click(screen.getByRole('button', { name: 'Test' }));
+        expect(await screen.findByText('Connection successful')).toBeInTheDocument();
     });
 
-    it('disables save button when required fields are empty', async () => {
-        server.use(
-            http.get('/api/v1/environment', () => {
-                return HttpResponse.json(null);
-            })
-        );
-
-        render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByText('Save Configuration')).toBeInTheDocument();
-        });
-
-        const saveButton = screen.getByText('Save Configuration');
-        expect(saveButton).toBeDisabled();
+    it('defaults to validating connectivity before saving', () => {
+        openForm();
+        expect(screen.getByLabelText(/Validate connectivity/)).toBeChecked();
     });
 
-    it('enables save button when required fields are filled', async () => {
-        server.use(
-            http.get('/api/v1/environment', () => {
-                return HttpResponse.json(null);
-            })
-        );
-
-        render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByPlaceholderText('e.g., Production')).toBeInTheDocument();
-        });
-
-        // Fill required fields
-        fireEvent.change(screen.getByPlaceholderText('e.g., Production'), {
-            target: { value: 'Test Env' },
-        });
-        fireEvent.change(screen.getByPlaceholderText('http://localhost:8080'), {
-            target: { value: 'http://localhost:8080' },
-        });
-
-        const saveButton = screen.getByText('Save Configuration');
-        expect(saveButton).not.toBeDisabled();
+    it('disables creation when required fields are empty', () => {
+        openForm();
+        expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
     });
 
-    it('saves configuration successfully', async () => {
-        server.use(
-            http.get('/api/v1/environment', () => {
-                return HttpResponse.json(null);
-            })
-        );
+    it('enables creation when required fields are filled', () => {
+        openForm();
+        fillForm();
+        expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled();
+    });
 
-        render(<EnvironmentPage />);
-
-        await waitFor(() => {
-            expect(screen.getByPlaceholderText('e.g., Production')).toBeInTheDocument();
+    it('saves the configuration and closes the form', async () => {
+        let submitted: unknown;
+        server.use(http.post('*/api/v1/environment', async ({ request }) => {
+            submitted = await request.json();
+            return HttpResponse.json(submitted, { status: 201 });
+        }));
+        openForm();
+        fillForm();
+        fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+        expect(await screen.findByText('Environment created successfully')).toBeInTheDocument();
+        expect(submitted).toMatchObject({
+            name: 'My Cluster', admin_url: 'http://localhost:8080',
+            auth_mode: 'none', validate_connectivity: true,
         });
-
-        // Fill form
-        fireEvent.change(screen.getByPlaceholderText('e.g., Production'), {
-            target: { value: 'My Cluster' },
-        });
-        fireEvent.change(screen.getByPlaceholderText('http://localhost:8080'), {
-            target: { value: 'http://localhost:8080' },
-        });
-
-        // Save
-        const saveButton = screen.getByText('Save Configuration');
-        fireEvent.click(saveButton);
-
-        // Should show success message or close form
-        await waitFor(() => {
-            // Form behavior after save
-            expect(screen.getByText('Save Configuration')).toBeInTheDocument();
-        });
+        await waitFor(() => expect(screen.queryByText('Add New Environment')).toBeNull());
     });
 });

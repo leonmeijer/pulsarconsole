@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { X, Layers, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useUpdateTopicPartitions } from "@/api/hooks";
@@ -13,8 +13,12 @@ interface TopicPartitionEditorProps {
     onSuccess?: () => void;
 }
 
-export function TopicPartitionEditor({
-    open,
+export function TopicPartitionEditor(props: TopicPartitionEditorProps) {
+    if (!props.open) return null;
+    return <EditorForm key={JSON.stringify([props.tenant, props.namespace, props.topic, props.currentPartitions])} {...props} />;
+}
+
+function EditorForm({
     onOpenChange,
     tenant,
     namespace,
@@ -24,12 +28,6 @@ export function TopicPartitionEditor({
 }: TopicPartitionEditorProps) {
     const [partitions, setPartitions] = useState(currentPartitions);
     const updatePartitions = useUpdateTopicPartitions(tenant, namespace, topic);
-
-    useEffect(() => {
-        if (open) {
-            setPartitions(currentPartitions);
-        }
-    }, [open, currentPartitions]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -49,12 +47,10 @@ export function TopicPartitionEditor({
             toast.success(`Partitions updated to ${partitions}`);
             onSuccess?.();
             onOpenChange(false);
-        } catch (error) {
+        } catch {
             toast.error("Failed to update partitions");
         }
     };
-
-    if (!open) return null;
 
     const isPartitioned = currentPartitions > 0;
     const canModify = isPartitioned;

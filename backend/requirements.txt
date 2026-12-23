@@ -1,1 +1,3 @@
+# Compatibility for pip install -r requirements.txt from backend/.
+# Use uv sync --locked for a reproducible installation.
 .

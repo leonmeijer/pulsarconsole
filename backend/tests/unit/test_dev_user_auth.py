@@ -93,10 +93,8 @@ class TestDevUserApiAccess:
         """Test that environment list endpoint is accessible without auth."""
         response = await async_client.get("/api/v1/environment/all")
 
-        # Should not return 401 Unauthorized
-        assert response.status_code == 200, (
-            "Environment endpoint should be accessible when OIDC is disabled"
-        )
+        assert response.status_code == 200
+        assert response.json() == {"environments": [], "total": 0}
 
     @pytest.mark.asyncio
     async def test_health_endpoint_accessible(self, async_client):

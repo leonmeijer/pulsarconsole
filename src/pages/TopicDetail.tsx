@@ -624,7 +624,7 @@ export default function TopicDetailPage() {
             await deleteTopic.mutateAsync({ topic: topic! });
             toast.success(`Topic '${topic}' deleted`);
             navigate(`/tenants/${tenant}/namespaces/${namespace}/topics`);
-        } catch (error) {
+        } catch {
             toast.error("Failed to delete topic. It may have active subscriptions.");
         }
     };
@@ -634,7 +634,7 @@ export default function TopicDetailPage() {
             await truncateTopic.mutateAsync({});
             toast.success(`Topic '${topic}' cleared`);
             refetchTopic();
-        } catch (error) {
+        } catch {
             toast.error("Failed to clear topic messages.");
         }
     };

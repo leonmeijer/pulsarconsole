@@ -4,8 +4,8 @@ A modern, real-time management UI for Apache Pulsar.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![React](https://img.shields.io/badge/React-19-61dafb.svg)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg)
-![Python](https://img.shields.io/badge/Python-3.11+-3776ab.svg)
+![TypeScript](https://img.shields.io/badge/TypeScript-7.1-3178c6.svg)
+![Python](https://img.shields.io/badge/Python-3.15-3776ab.svg)
 
 ## What is Pulsar Console?
 
@@ -121,164 +121,55 @@ Instantly find topics, subscriptions, consumers, and brokers.
 
 ### Prerequisites
 
-- Node.js 20+
-- Python 3.11+
-- Docker & Docker Compose (optional)
-- Access to an Apache Pulsar cluster
+Use Node.js 26 LTS, Python 3.15, uv, Docker Compose v2.24 or newer and the Bitwarden Secrets Manager CLI. The development stack includes PostgreSQL 19 and Redis 8. The optional `standalone` profile runs Pulsar 5.0.2.
 
-### Development Setup
+### Upgrading an existing installation
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/leonmeijer/pulsarconsole.git
-   cd pulsarconsole
-   ```
+**Back up PostgreSQL before changing images.** The previous stack stored PostgreSQL 16 data at `/var/lib/postgresql/data`. PostgreSQL 19 uses a versioned directory under `/var/lib/postgresql`. Keep the old image and volume together until you have a verified logical backup. Restore into a fresh volume using [PostgreSQL's major upgrade procedure](https://www.postgresql.org/docs/19/upgrading.html), verify the restored data and run Alembic. Never use `down -v` as an upgrade step. Back up persistent Redis data before moving to Redis 8.
 
-2. **Start infrastructure** (PostgreSQL, Redis)
-   ```bash
-   docker compose up -d postgres redis
-   ```
+The frontend now listens on container port 8080. The Compose URL stays at http://localhost:3000. Release images come from GHCR. Set `VERSION` to a published tag containing these changes before using production Compose.
 
-3. **Setup backend**
-   ```bash
-   cd backend
-   python -m venv venv
-   source venv/bin/activate  # Windows: venv\Scripts\activate
-   pip install -r requirements.txt
-   cp .env.example .env      # Edit .env with your settings
-   alembic upgrade head      # Run database migrations
-   uvicorn app.main:app --reload
-   ```
+### Local development
 
-4. **Setup frontend**
-   ```bash
-   cd ..  # Back to root
-   npm install
-   npm run dev
-   ```
-
-5. **Open** http://localhost:5173
-
-### Docker Compose (Full Stack)
+Clone the repository and run the following from the project root. Keep secrets in BWS. Local .env files may contain references such as `JWT_SECRET_KEY=bws://<SECRET_ID>`. Use matching environment variable names for BWS injection. Keep the existing encryption key when upgrading.
 
 ```bash
-# Start everything including a local Pulsar instance
-docker compose --profile full up -d
+git clone https://github.com/leonmeijer/pulsarconsole.git
+cd pulsarconsole
+npm ci
+make dev-install
+make docker-up
+bws run -- make migrate
+bws run -- make run
 ```
+
+The backend defaults to the development PostgreSQL port 5434. Existing `DATABASE_URL` settings take precedence. In a second terminal run `npm run dev` and open http://localhost:5173. To use an external broker, start only `docker compose up -d postgres redis` and configure `PULSAR_ADMIN_URL`.
+
+### Full stack in Docker
 
 ```bash
-# Start only Pulsar
-docker compose --profile full up -d pulsar
+bws run -- docker compose --profile standalone --profile full up -d --build
 ```
 
----
+Open http://localhost:3000. The API is on http://localhost:8001. Check `/ready` for connectivity to the database, Redis and Pulsar. For an external broker omit `--profile standalone` and point `PULSAR_ADMIN_URL` at a host reachable from the containers. Auto-provisioning only runs for an empty environment list. To add a connection later, open **Environment → Add Environment**, enter the admin URL and credentials, then use **Test** and **Create**.
 
-## Docker Hub Deployment
-
-Pre-built Docker images are available on Docker Hub for quick deployment.
-
-### Pull Images
+### Checks and toolchain
 
 ```bash
-docker pull lvms/pulsarconsole-frontend:latest
-docker pull lvms/pulsarconsole-backend:latest
+npm run lint
+npm run test:run
+npm run build
+bws run -- make test
 ```
 
-### Quick Start with Docker Compose
+The build runs the native TypeScript 7 compiler through the `typescript-compiler` npm alias. The `typescript` package stays on 6.0.3 for the JavaScript API required by typescript-eslint. Use `npm run typecheck` to run the build compiler directly. Commit both lockfiles when changing dependencies. Docker and CI install from these lockfiles.
 
-Create a `docker-compose.yml` file:
+### Production Compose
 
-```yaml
-services:
-  # PostgreSQL Database
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: pulsar
-      POSTGRES_PASSWORD: pulsar
-      POSTGRES_DB: pulsarconsole
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pulsar"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  # Redis Cache
-  redis:
-    image: redis:7-alpine
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  # Pulsar Console Backend API
-  backend:
-    image: lvms/pulsarconsole-backend:latest
-    ports:
-      - "8000:8000"
-    environment:
-      DATABASE_URL: postgresql+asyncpg://pulsar:pulsar@postgres:5432/pulsarconsole
-      REDIS_URL: redis://redis:6379/0
-      SECRET_KEY: change-me-in-production
-      OIDC_ENABLED: "false"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
-  # Pulsar Console Frontend
-  frontend:
-    image: lvms/pulsarconsole-frontend:latest
-    ports:
-      - "80:80"
-    environment:
-      VITE_API_URL: http://localhost:8000
-    depends_on:
-      - backend
-
-volumes:
-  postgres_data:
-```
-
-### Start the Stack
+Configure BWS entries for `POSTGRES_PASSWORD`, `SECRET_KEY`, `JWT_SECRET_KEY` and `ENCRYPTION_KEY`. Supply the broker URL and configure OIDC before exposing the service. Without OIDC, the console runs with development administrator access. Use an existing TLS reverse proxy for public traffic.
 
 ```bash
-docker compose up -d
-```
-
-### Access the Console
-
-Open http://localhost in your browser.
-
-### Configure Your First Environment
-
-1. Go to **Settings > Environments**
-2. Click **Add Environment**
-3. Enter your Pulsar Admin URL (e.g., `http://pulsar:8080` or `https://pulsar.example.com:8443`)
-4. Configure authentication if required
-5. Click **Test Connection** and **Save**
-
-### Production Considerations
-
-For production deployments:
-
-```yaml
-backend:
-  environment:
-    SECRET_KEY: <generate-a-secure-random-key>
-    OIDC_ENABLED: "true"
-    OIDC_ISSUER_URL: https://your-idp.example.com
-    OIDC_CLIENT_ID: pulsar-console
-    OIDC_USE_PKCE: "true"
-```
-
-Generate a secure secret key:
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(32))"
+bws run -- docker compose -f docker-compose.prod.yml up -d
 ```
 
 ---
@@ -385,7 +276,7 @@ For environments where PKCE is not supported, you can use the traditional client
 OIDC_ENABLED=true
 OIDC_ISSUER_URL=https://auth.example.com
 OIDC_CLIENT_ID=pulsar-console
-OIDC_CLIENT_SECRET=your-client-secret
+OIDC_CLIENT_SECRET=bws://<SECRET_ID>
 OIDC_USE_PKCE=false
 ```
 
@@ -630,7 +521,7 @@ curl -H "Authorization: Bearer <token>" \
 |----------|-------------|---------|
 | `DATABASE_URL` | PostgreSQL connection string | — |
 | `REDIS_URL` | Redis connection string | — |
-| `SECRET_KEY` | JWT signing key | — |
+| `JWT_SECRET_KEY` | JWT signing key | — |
 | `OIDC_ENABLED` | Enable OIDC authentication | `false` |
 | `OIDC_ISSUER_URL` | OIDC provider URL | — |
 | `OIDC_CLIENT_ID` | OAuth client ID | — |
@@ -657,7 +548,7 @@ See `backend/.env.example` for the complete list.
 - Recharts for visualizations
 
 ### Backend
-- Python 3.11+ with FastAPI
+- Python 3.15 with FastAPI
 - SQLAlchemy with async PostgreSQL
 - Redis for caching
 - Celery for background tasks

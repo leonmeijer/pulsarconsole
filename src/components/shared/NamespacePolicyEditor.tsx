@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Save, Clock, Database, Shield } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +15,12 @@ interface NamespacePolicyEditorProps {
     onSuccess?: () => void;
 }
 
-export default function NamespacePolicyEditor({
+export default function NamespacePolicyEditor(props: NamespacePolicyEditorProps) {
+    if (!props.open) return null;
+    return <EditorForm key={JSON.stringify([props.tenant, props.namespace])} {...props} />;
+}
+
+function EditorForm({
     open,
     onOpenChange,
     tenant,
@@ -27,17 +32,13 @@ export default function NamespacePolicyEditor({
 
     const updatePolicies = useUpdateNamespacePolicies(tenant, namespace);
 
-    useEffect(() => {
-        setPolicies(currentPolicies);
-    }, [currentPolicies, open]);
-
     const handleSave = async () => {
         try {
             await updatePolicies.mutateAsync(policies);
             toast.success("Namespace policies updated successfully");
             onSuccess?.();
             onOpenChange(false);
-        } catch (error) {
+        } catch {
             toast.error("Failed to update namespace policies");
         }
     };
@@ -45,8 +46,6 @@ export default function NamespacePolicyEditor({
     const handleChange = (key: keyof NamespacePolicies, value: unknown) => {
         setPolicies(prev => ({ ...prev, [key]: value }));
     };
-
-    if (!open) return null;
 
     return (
         <AnimatePresence>

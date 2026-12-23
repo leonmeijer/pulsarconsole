@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@/test/test-utils';
+import { describe, it, expect } from 'vitest';
+import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import NotificationChannelsPage from './NotificationChannelsPage';
 import { mockNotificationChannels } from '@/test/mocks/handlers';

@@ -3,7 +3,7 @@
 # =============================================================================
 # Usage:
 #   docker compose up -d                    # Start infrastructure only
-#   docker compose --profile full up -d     # Start everything including app
+#   bws run -- docker compose --profile standalone --profile full up -d
 # =============================================================================
 
 services:
@@ -11,7 +11,7 @@ services:
   # PostgreSQL Database
   # ==========================================================================
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     container_name: pulsar-console-postgres
     command: ["postgres", "-c", "max_connections=200"]
     environment:
@@ -21,7 +21,7 @@ services:
     ports:
       - "5434:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U pulsar -d pulsar_console"]
       interval: 10s
@@ -35,7 +35,7 @@ services:
   # Redis Cache
   # ==========================================================================
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: pulsar-console-redis
     ports:
       - "6379:6379"
@@ -51,6 +51,23 @@ services:
       - pulsar-console
 
   # ==========================================================================
+  # Optional standalone broker for local development
+  # ==========================================================================
+  pulsar:
+    image: apachepulsar/pulsar:5.0.2
+    profiles: [standalone]
+    command: ["bin/pulsar", "standalone", "--no-functions-worker", "--no-stream-storage"]
+    environment:
+      PULSAR_MEM: "-Xms256m -Xmx512m -XX:MaxDirectMemorySize=512m"
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:6650:6650"
+    volumes:
+      - pulsar_data:/pulsar/data
+    networks:
+      - pulsar-console
+
+  # ==========================================================================
   # Database Migrations (runs once at startup)
   # ==========================================================================
   migrate:
@@ -59,6 +76,8 @@ services:
       dockerfile: Dockerfile
     container_name: pulsar-console-migrate
     entrypoint: ["alembic", "upgrade", "head"]
+    healthcheck:
+      disable: true
     environment:
       # Use internal docker network hostname for postgres
       - DATABASE_URL=postgresql+asyncpg://pulsar:pulsar@postgres:5432/pulsar_console
@@ -83,10 +102,17 @@ services:
     ports:
       - "8001:8000"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       # Override with docker-internal hostnames
       - DATABASE_URL=postgresql+asyncpg://pulsar:pulsar@postgres:5432/pulsar_console
+      - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
+      - PULSAR_AUTH_TOKEN
+      - SECRET_KEY
+      - JWT_SECRET_KEY
+      - ENCRYPTION_KEY
+      - OIDC_CLIENT_SECRET
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -118,11 +144,24 @@ services:
     container_name: pulsar-console-worker
     entrypoint: []
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping --destination celery@$$HOSTNAME --timeout 5"]
+      interval: 60s
+      timeout: 15s
+      start_period: 30s
+      retries: 3
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       # Override with docker-internal hostnames
       - DATABASE_URL=postgresql+asyncpg://pulsar:pulsar@postgres:5432/pulsar_console
+      - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
+      - PULSAR_AUTH_TOKEN
+      - SECRET_KEY
+      - JWT_SECRET_KEY
+      - ENCRYPTION_KEY
+      - OIDC_CLIENT_SECRET
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -149,11 +188,20 @@ services:
     container_name: pulsar-console-beat
     entrypoint: []
     command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info"]
+    healthcheck:
+      disable: true
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       # Override with docker-internal hostnames
       - DATABASE_URL=postgresql+asyncpg://pulsar:pulsar@postgres:5432/pulsar_console
+      - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
+      - PULSAR_AUTH_TOKEN
+      - SECRET_KEY
+      - JWT_SECRET_KEY
+      - ENCRYPTION_KEY
+      - OIDC_CLIENT_SECRET
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -174,7 +222,7 @@ services:
       dockerfile: Dockerfile.frontend
     container_name: pulsar-console-frontend
     ports:
-      - "3000:80"
+      - "3000:8080"
     depends_on:
       - api
     restart: unless-stopped
@@ -185,6 +233,7 @@ services:
 
 volumes:
   postgres_data:
+  pulsar_data:
   redis_data:
 
 networks:

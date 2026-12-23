@@ -48,7 +48,7 @@ export default function TopicsPage() {
             setNewTopicName("");
             setPartitions(0);
             setShowCreate(false);
-        } catch (error) {
+        } catch {
             toast.error("Failed to create topic");
         }
     };
@@ -58,7 +58,7 @@ export default function TopicsPage() {
         try {
             await deleteTopic.mutateAsync({ topic: name });
             toast.success(`Topic '${name}' deleted`);
-        } catch (error) {
+        } catch {
             toast.error("Failed to delete topic. It may have active subscriptions.");
         }
     };
@@ -68,7 +68,7 @@ export default function TopicsPage() {
             await deleteNamespace.mutateAsync(namespace!);
             toast.success(`Namespace '${namespace}' deleted`);
             navigate(`/tenants/${tenant}/namespaces`);
-        } catch (error) {
+        } catch {
             toast.error("Failed to delete namespace. It may have topics.");
         }
     };

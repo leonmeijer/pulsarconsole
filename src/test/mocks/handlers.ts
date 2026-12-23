@@ -294,6 +294,10 @@ const API_BASE = '*/api/v1';
 // API Handlers
 export const handlers = [
     // Environment
+    http.get(`${API_BASE}/environment/all`, () => {
+        return HttpResponse.json({ environments: [{ ...mockEnvironment, is_active: true, is_shared: true }] });
+    }),
+
     http.get(`${API_BASE}/environment`, () => {
         return HttpResponse.json(mockEnvironment);
     }),
@@ -598,7 +602,9 @@ export const handlers = [
         return HttpResponse.json({ users: mockUsers });
     }),
 
-    http.post(`${API_BASE}/rbac/users/:userId/roles/:roleId`, () => {
+    http.post(`${API_BASE}/rbac/users/:userId/roles`, async ({ request }) => {
+        const { role_id } = await request.json() as { role_id: string };
+        if (!role_id) return HttpResponse.json({ detail: 'Missing role_id' }, { status: 422 });
         return HttpResponse.json({ success: true, message: 'Role assigned' });
     }),
 

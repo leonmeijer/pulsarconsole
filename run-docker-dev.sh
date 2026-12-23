@@ -218,24 +218,15 @@ reset_db() {
 
 run_tests() {
     echo -e "${GREEN}Running tests...${NC}"
-    docker compose --profile full run --rm api pytest tests/ -v
+    make test
 }
 
 run_lint() {
-    echo -e "${GREEN}Running linters...${NC}"
-    docker compose --profile full run --rm api bash -c "
-        echo 'Running ruff check...' && ruff check app/ &&
-        echo 'Running ruff format check...' && ruff format --check app/
-    "
+    make lint
 }
 
 run_format() {
-    echo -e "${GREEN}Formatting code...${NC}"
-    docker compose --profile full run --rm api bash -c "
-        ruff check --fix app/ &&
-        ruff format app/
-    "
-    echo -e "${GREEN}Code formatted!${NC}"
+    make format
 }
 
 # ============================================================================

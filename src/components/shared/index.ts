@@ -1,6 +1,5 @@
 export { default as MetricCard } from "./MetricCard";
 export { default as DataTable, type Column } from "./DataTable";
-export { default as ChartContainer, TimeSeriesChart, SimpleBarChart } from "./ChartContainer";
 export { default as LoadingSpinner, LoadingSkeleton, TableSkeleton, CardSkeleton } from "./LoadingSpinner";
 export { default as ErrorBoundary, ErrorMessage } from "./ErrorBoundary";
 export { default as ConfirmDialog } from "./ConfirmDialog";

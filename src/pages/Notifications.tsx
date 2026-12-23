@@ -106,13 +106,14 @@ function getResourceLink(notification: PulsarNotification): string | null {
                 }
             }
             return null;
-        case "topic":
+        case "topic": {
             const topicMatch = notification.resource_id.match(/^(?:persistent|non-persistent):\/\/([^/]+)\/([^/]+)\/(.+)$/);
             if (topicMatch) {
                 const [, tenant, namespace, topicName] = topicMatch;
                 return `/tenants/${tenant}/namespaces/${namespace}/topics/${topicName}`;
             }
             return null;
+        }
         case "broker":
             return `/brokers`;
         default:

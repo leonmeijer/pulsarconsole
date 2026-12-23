@@ -92,17 +92,13 @@ export default function GlobalSearch() {
     useEffect(() => {
         const timer = setTimeout(() => {
             setDebouncedQuery(query);
+            setSelectedIndex(0);
         }, 200);
         return () => clearTimeout(timer);
     }, [query]);
 
     const { data, isLoading } = useSearch(debouncedQuery, isOpen);
-    const results = data?.results || [];
-
-    // Reset selected index when results change
-    useEffect(() => {
-        setSelectedIndex(0);
-    }, [results]);
+    const results = query === debouncedQuery ? data?.results ?? [] : [];
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -183,7 +179,7 @@ export default function GlobalSearch() {
                     ref={dropdownRef}
                     className="absolute top-full left-0 right-0 mt-2 bg-popover border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50 glass"
                 >
-                    {isLoading ? (
+                    {isLoading || query !== debouncedQuery ? (
                         <div className="p-6 text-center">
                             <Loader2 className="w-6 h-6 text-muted-foreground mx-auto animate-spin" />
                             <p className="text-muted-foreground text-sm mt-2">Searching...</p>

@@ -224,6 +224,7 @@ export default function DataTable<T extends Record<string, unknown>>({
                             />
                             {searchQuery && (
                                 <button
+                                    aria-label="Clear search"
                                     onClick={() => setSearchQuery("")}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                                 >

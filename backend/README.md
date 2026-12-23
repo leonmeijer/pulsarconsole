@@ -4,65 +4,17 @@ Modern FastAPI backend for Apache Pulsar Console.
 
 ## Quick Start
 
-### Prerequisites
+Use Python 3.15, uv and the BWS CLI. See the [root guide](../README.md#quick-start) for the PostgreSQL 19 upgrade and container configuration.
 
-- Python 3.12+
-- PostgreSQL 16+
-- Redis 7+
-- Apache Pulsar 3.x
-
-### Development Setup
-
-1. **Start infrastructure services:**
+Run from the repository root. Start the API, worker and scheduler in separate terminals. The development PostgreSQL service listens on port 5434.
 
 ```bash
-# From project root
-docker compose up -d postgres redis pulsar
-```
-
-2. **Create virtual environment:**
-
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-```
-
-3. **Install dependencies:**
-
-```bash
-pip install -e ".[dev]"
-```
-
-4. **Configure environment:**
-
-```bash
-cp .env.example .env
-# Edit .env with your settings
-```
-
-5. **Run database migrations:**
-
-```bash
-alembic upgrade head
-```
-
-6. **Start the API server:**
-
-```bash
-uvicorn app.main:app --reload --port 8000
-```
-
-7. **Start Celery worker (separate terminal):**
-
-```bash
-celery -A app.worker.celery_app worker --loglevel=info
-```
-
-8. **Start Celery beat scheduler (separate terminal):**
-
-```bash
-celery -A app.worker.celery_app beat --loglevel=info
+make docker-up
+make dev-install
+bws run -- make migrate
+bws run -- make run
+bws run -- make run-worker
+bws run -- make run-beat
 ```
 
 ### API Documentation
@@ -174,34 +126,9 @@ backend/
 └── README.md
 ```
 
-## Testing
+## Testing and quality
 
-```bash
-# Run all tests
-pytest
-
-# Run with coverage
-pytest --cov=app --cov-report=html
-
-# Run property tests only
-pytest tests/property/
-
-# Run specific test file
-pytest tests/unit/test_tenant_service.py
-```
-
-## Code Quality
-
-```bash
-# Format code
-ruff format .
-
-# Lint code
-ruff check .
-
-# Type checking
-mypy app/
-```
+From the repository root, use `bws run -- make test` or `bws run -- make test-cov`. Run `make lint` for Ruff and strict mypy checks. To install only runtime dependencies from `backend/uv.lock`, run `make install`.
 
 ## License
 

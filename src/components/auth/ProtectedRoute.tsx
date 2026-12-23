@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { LoadingSpinner } from '@/components/shared';
+import LoadingSpinner from '@/components/shared/LoadingSpinner';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -10,8 +10,6 @@ interface ProtectedRouteProps {
 export default function ProtectedRoute({ children, requireAuth = true }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading, authRequired } = useAuth();
   const location = useLocation();
-
-  console.log('ProtectedRoute:', { isLoading, authRequired, isAuthenticated });
 
   // Show loading while checking auth state
   if (isLoading) {

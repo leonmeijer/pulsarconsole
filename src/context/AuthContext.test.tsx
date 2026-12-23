@@ -16,7 +16,8 @@ vi.mock('../api/client', () => ({
 }));
 
 // Import after mock definition
-import { AuthProvider, useAuth, getStoredAccessToken } from './AuthContext';
+import { AuthProvider } from './AuthProvider';
+import { useAuth, getStoredAccessToken } from './AuthContext';
 
 function TestWrapper({ children }: { children: ReactNode }) {
     return <AuthProvider>{children}</AuthProvider>;

@@ -4,13 +4,13 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, ConfigDict
 from app.core.database import GraphSession
 
 from app.api.deps import get_db
 from app.config import settings
-from app.core.security import generate_token, hash_value, TokenPair
-from app.services.auth import AuthService, OIDCConfig
+from app.core.security import generate_token, hash_value
+from app.services.auth import AuthService
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
@@ -90,8 +90,7 @@ class UserResponse(BaseModel):
     is_global_admin: bool = False
     roles: list[UserRoleInfo] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SessionInfo(BaseModel):
@@ -140,12 +139,12 @@ _oauth_states: dict[str, dict] = {}
 
 @router.get("/providers", response_model=ProvidersResponse)
 async def get_providers(
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> ProvidersResponse:
     """Get available authentication providers."""
-    from app.repositories.oidc_provider import OIDCProviderRepository
-    from app.repositories.environment import EnvironmentRepository
     from app.core.logging import get_logger
+    from app.repositories.environment import EnvironmentRepository
+    from app.repositories.oidc_provider import OIDCProviderRepository
     logger = get_logger(__name__)
 
     oidc_repo = OIDCProviderRepository(db)
@@ -154,11 +153,11 @@ async def get_providers(
     provider_infos = []
 
     # Check global OIDC config from environment variables first
-    logger.debug("Checking global OIDC config", 
-                 enabled=settings.oidc_enabled, 
-                 issuer=settings.oidc_issuer_url, 
+    logger.debug("Checking global OIDC config",
+                 enabled=settings.oidc_enabled,
+                 issuer=settings.oidc_issuer_url,
                  client_id=settings.oidc_client_id)
-    
+
     if settings.oidc_enabled and settings.oidc_issuer_url and settings.oidc_client_id:
         provider_infos.append(
             OIDCProviderInfo(
@@ -186,7 +185,7 @@ async def get_providers(
 
     # Auth is required if any provider is configured (global or per-environment)
     auth_required = len(provider_infos) > 0
-    
+
     logger.debug("Final providers list", count=len(provider_infos), auth_required=auth_required)
 
     return ProvidersResponse(
@@ -199,7 +198,7 @@ async def get_providers(
 async def initiate_login(
     request: Request,
     login_request: LoginRequest,
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> LoginResponse:
     """Initiate OIDC login flow with PKCE support."""
     auth_service = AuthService(db)
@@ -257,7 +256,7 @@ async def handle_callback(
     request: Request,
     callback: CallbackRequest,
     response: Response,
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> TokenResponse:
     """Handle OIDC callback and exchange code for tokens (with PKCE support)."""
     # Verify state
@@ -311,7 +310,7 @@ async def handle_callback(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Authentication failed: {str(e)}",
+            detail=f"Authentication failed: {e!s}",
         )
 
 
@@ -320,7 +319,7 @@ async def refresh_tokens(
     request: Request,
     refresh_request: RefreshRequest,
     response: Response,
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> TokenResponse:
     """Refresh access token using refresh token."""
     auth_service = AuthService(db)
@@ -354,7 +353,7 @@ async def refresh_tokens(
 async def logout(
     request: Request,
     response: Response,
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> dict:
     """Logout current session."""
     # Get token from header or cookie
@@ -380,7 +379,7 @@ async def logout(
 @router.get("/me", response_model=UserResponse)
 async def get_current_user(
     request: Request,
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> UserResponse:
     """Get current authenticated user."""
     from app.repositories.user import UserRepository
@@ -431,7 +430,7 @@ async def get_current_user(
 @router.get("/sessions", response_model=SessionsResponse)
 async def get_user_sessions(
     request: Request,
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> SessionsResponse:
     """Get all sessions for the current user."""
     from app.services.session import SessionService
@@ -477,7 +476,7 @@ async def get_user_sessions(
 async def revoke_session(
     request: Request,
     session_id: UUID,
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> dict:
     """Revoke a specific session."""
     from app.services.session import SessionService
@@ -515,7 +514,7 @@ async def revoke_session(
 @router.delete("/sessions")
 async def revoke_all_other_sessions(
     request: Request,
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> dict:
     """Revoke all sessions for the current user except the current one."""
     from app.services.session import SessionService
@@ -538,7 +537,7 @@ async def revoke_all_other_sessions(
 
     session_service = SessionService(db)
     current_token_hash = hash_value(token)
-    
+
     count = await session_service.revoke_other_user_sessions(user.id, current_token_hash)
 
     return {
@@ -550,7 +549,7 @@ async def revoke_all_other_sessions(
 @router.get("/preferences/theme", response_model=ThemePreferenceResponse)
 async def get_theme_preference(
     request: Request,
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> ThemePreferenceResponse:
     """Get current user's theme preference."""
     token = _extract_token(request)
@@ -579,7 +578,7 @@ async def get_theme_preference(
 async def update_theme_preference(
     request: Request,
     theme_request: ThemePreferenceRequest,
-    db: Annotated[GraphSession, Depends(get_db,scope="function")],
+    db: Annotated[GraphSession, Depends(get_db, scope="function")],
 ) -> ThemePreferenceResponse:
     """Update current user's theme preference."""
     from app.repositories.user import UserRepository
@@ -602,13 +601,13 @@ async def update_theme_preference(
 
     # Update user preferences
     user_repo = UserRepository(db)
-    
+
     update_data = {}
     if theme_request.theme is not None:
         update_data["theme_preference"] = theme_request.theme
     if theme_request.mode is not None:
         update_data["mode"] = theme_request.mode
-    
+
     if update_data:
         # Direct update via repository
         user.theme_preference = theme_request.theme if theme_request.theme is not None else user.theme_preference

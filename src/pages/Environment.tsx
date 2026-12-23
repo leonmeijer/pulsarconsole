@@ -52,22 +52,10 @@ export default function EnvironmentPage() {
         latency_ms?: number;
     } | null>(null);
 
-    // Auto-open edit form if requested via URL
-    useEffect(() => {
-        if (!isLoading && environments && searchParams.get('edit') === 'true') {
-            const activeEnv = environments.find(e => e.is_active);
-            if (activeEnv) {
-                openEditForm(activeEnv);
-                // Clear the param after opening
-                searchParams.delete('edit');
-                setSearchParams(searchParams, { replace: true });
-            }
-        }
-    }, [isLoading, environments, searchParams]);
-
     const resetForm = () => {
         setFormData(emptyForm);
         setTestResult(null);
+        setShowToken(false);
         setShowForm(false);
         setEditingEnv(null);
     };
@@ -92,6 +80,20 @@ export default function EnvironmentPage() {
         setEditingEnv(env);
         setShowForm(true);
     };
+
+    const requestedEnv = searchParams.get("edit") === "true"
+        ? environments?.find(env => env.is_active)
+        : undefined;
+    if (requestedEnv && !showForm) {
+        openEditForm(requestedEnv);
+    }
+
+    useEffect(() => {
+        if (!requestedEnv || !showForm) return;
+        const next = new URLSearchParams(searchParams);
+        next.delete("edit");
+        setSearchParams(next, { replace: true });
+    }, [requestedEnv, showForm, searchParams, setSearchParams]);
 
     const handleFileRead = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -332,8 +334,9 @@ export default function EnvironmentPage() {
 
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium mb-2">Environment Name</label>
+                                    <label htmlFor="env-name" className="block text-sm font-medium mb-2">Environment Name</label>
                                     <input
+                                        id="env-name"
                                         type="text"
                                         value={formData.name}
                                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -347,8 +350,9 @@ export default function EnvironmentPage() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium mb-2">Admin URL</label>
+                                    <label htmlFor="env-admin-url" className="block text-sm font-medium mb-2">Admin URL</label>
                                     <input
+                                        id="env-admin-url"
                                         type="text"
                                         value={formData.admin_url}
                                         onChange={(e) => setFormData({ ...formData, admin_url: e.target.value })}
@@ -358,8 +362,9 @@ export default function EnvironmentPage() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium mb-2">Authentication</label>
+                                    <label htmlFor="env-auth" className="block text-sm font-medium mb-2">Authentication</label>
                                     <select
+                                        id="env-auth"
                                         value={formData.auth_mode}
                                         onChange={(e) => setFormData({ ...formData, auth_mode: e.target.value as "none" | "token" | "oidc" })}
                                         className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-primary"
@@ -431,7 +436,7 @@ export default function EnvironmentPage() {
                                             className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-primary font-mono text-xs resize-none leading-relaxed"
                                             style={{ 
                                                 WebkitTextSecurity: showToken ? 'none' : 'disc',
-                                            } as any}
+                                            } as React.CSSProperties}
                                         />
                                         <p className="text-[10px] text-muted-foreground mt-1">
                                             Pulsar tokens are typically long strings. Use multi-line paste if needed.

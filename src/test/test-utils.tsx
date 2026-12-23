@@ -1,3 +1,4 @@
+import { FavoritesProvider } from '@/context/FavoritesProvider';
 import { ReactElement, ReactNode, createContext, useContext } from 'react';
 import { render, RenderOptions } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -101,25 +102,19 @@ function AllProviders({
 }: AllProvidersProps) {
     const client = queryClient || createTestQueryClient();
 
-    const RouterComponent = useMemoryRouter
-        ? ({ children: routerChildren }: { children: ReactNode }) => (
-            <MemoryRouter initialEntries={initialEntries || ['/']}>
-                {routerChildren}
-            </MemoryRouter>
-          )
-        : ({ children: routerChildren }: { children: ReactNode }) => (
-            <BrowserRouter>
-                {routerChildren}
-            </BrowserRouter>
-          );
+    const contents = (
+        <FavoritesProvider>
+            {children}
+            <Toaster />
+        </FavoritesProvider>
+    );
 
     return (
         <QueryClientProvider client={client}>
             <MockAuthProvider value={authState}>
-                <RouterComponent>
-                    {children}
-                    <Toaster />
-                </RouterComponent>
+                {useMemoryRouter
+                    ? <MemoryRouter initialEntries={initialEntries}>{contents}</MemoryRouter>
+                    : <BrowserRouter>{contents}</BrowserRouter>}
             </MockAuthProvider>
         </QueryClientProvider>
     );

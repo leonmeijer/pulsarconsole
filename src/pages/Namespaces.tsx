@@ -40,7 +40,7 @@ export default function NamespacesPage() {
             toast.success(`Namespace '${newNamespaceName}' created`);
             setNewNamespaceName("");
             setShowCreate(false);
-        } catch (error) {
+        } catch {
             toast.error("Failed to create namespace");
         }
     };
@@ -50,7 +50,7 @@ export default function NamespacesPage() {
         try {
             await deleteNamespace.mutateAsync(name);
             toast.success(`Namespace '${name}' deleted`);
-        } catch (error) {
+        } catch {
             toast.error("Failed to delete namespace. It may have topics.");
         }
     };

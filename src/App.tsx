@@ -1,28 +1,20 @@
 import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom";
 import Layout from "./components/shared/Layout";
 import { ProtectedRoute } from "./components/auth";
-import DashboardPage from "./pages/Dashboard";
-import TenantsPage from "./pages/Tenants";
-import NamespacesPage from "./pages/Namespaces";
-import TopicsPage from "./pages/Topics";
-import TopicDetailPage from "./pages/TopicDetail";
-import SubscriptionsPage from "./pages/Subscriptions";
-import SubscriptionDetailPage from "./pages/SubscriptionDetail";
-import BrokersPage from "./pages/Brokers";
-import EnvironmentPage from "./pages/Environment";
-import AuditLogsPage from "./pages/AuditLogs";
-import NotificationsPage from "./pages/Notifications";
-import LoginPage from "./pages/LoginPage";
-import { TokensPage, RolesPage, UsersPage, SessionsPage, PulsarAuthPage, OIDCSettingsPage, NotificationChannelsPage } from "./pages/settings";
+import LoadingSpinner from "./components/shared/LoadingSpinner";
 import { useRealtimeSync } from "./hooks/useRealtimeSync";
+
+const fallback = <LoadingSpinner fullScreen label="Loading page…" />;
 
 const router = createBrowserRouter([
   {
     path: "/login",
-    element: <LoginPage />,
+    hydrateFallbackElement: fallback,
+    lazy: async () => ({ Component: (await import("./pages/LoginPage")).default }),
   },
   {
     path: "/",
+    hydrateFallbackElement: fallback,
     element: (
       <ProtectedRoute>
         <Layout />
@@ -35,76 +27,76 @@ const router = createBrowserRouter([
       },
       {
         path: "dashboard",
-        element: <DashboardPage />,
+        lazy: async () => ({ Component: (await import("./pages/Dashboard")).default }),
       },
       {
         path: "tenants",
-        element: <TenantsPage />,
+        lazy: async () => ({ Component: (await import("./pages/Tenants")).default }),
       },
       {
         path: "tenants/:tenant/namespaces",
-        element: <NamespacesPage />,
+        lazy: async () => ({ Component: (await import("./pages/Namespaces")).default }),
       },
       {
         path: "tenants/:tenant/namespaces/:namespace/topics",
-        element: <TopicsPage />,
+        lazy: async () => ({ Component: (await import("./pages/Topics")).default }),
       },
       {
         path: "tenants/:tenant/namespaces/:namespace/topics/:topic",
-        element: <TopicDetailPage />,
+        lazy: async () => ({ Component: (await import("./pages/TopicDetail")).default }),
       },
       {
         path: "tenants/:tenant/namespaces/:namespace/topics/:topic/subscriptions",
-        element: <SubscriptionsPage />,
+        lazy: async () => ({ Component: (await import("./pages/Subscriptions")).default }),
       },
       {
         path: "tenants/:tenant/namespaces/:namespace/topics/:topic/subscription/:subscription",
-        element: <SubscriptionDetailPage />,
+        lazy: async () => ({ Component: (await import("./pages/SubscriptionDetail")).default }),
       },
       {
         path: "brokers",
-        element: <BrokersPage />,
+        lazy: async () => ({ Component: (await import("./pages/Brokers")).default }),
       },
       {
         path: "audit-logs",
-        element: <AuditLogsPage />,
+        lazy: async () => ({ Component: (await import("./pages/AuditLogs")).default }),
       },
       {
         path: "notifications",
-        element: <NotificationsPage />,
+        lazy: async () => ({ Component: (await import("./pages/Notifications")).default }),
       },
       {
         path: "environment",
-        element: <EnvironmentPage />,
+        lazy: async () => ({ Component: (await import("./pages/Environment")).default }),
       },
       // Settings routes
       {
         path: "settings/tokens",
-        element: <TokensPage />,
+        lazy: async () => ({ Component: (await import("./pages/settings/TokensPage")).default }),
       },
       {
         path: "settings/roles",
-        element: <RolesPage />,
+        lazy: async () => ({ Component: (await import("./pages/settings/RolesPage")).default }),
       },
       {
         path: "settings/users",
-        element: <UsersPage />,
+        lazy: async () => ({ Component: (await import("./pages/settings/UsersPage")).default }),
       },
       {
         path: "settings/sessions",
-        element: <SessionsPage />,
+        lazy: async () => ({ Component: (await import("./pages/settings/SessionsPage")).default }),
       },
       {
         path: "settings/pulsar-auth",
-        element: <PulsarAuthPage />,
+        lazy: async () => ({ Component: (await import("./pages/settings/PulsarAuthPage")).default }),
       },
       {
         path: "settings/oidc",
-        element: <OIDCSettingsPage />,
+        lazy: async () => ({ Component: (await import("./pages/settings/OIDCSettingsPage")).default }),
       },
       {
         path: "settings/notification-channels",
-        element: <NotificationChannelsPage />,
+        lazy: async () => ({ Component: (await import("./pages/settings/NotificationChannelsPage")).default }),
       },
     ],
   },

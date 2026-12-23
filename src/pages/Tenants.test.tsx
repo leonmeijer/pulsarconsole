@@ -3,6 +3,11 @@ import { render, screen, fireEvent, waitFor } from '@/test/test-utils';
 import TenantsPage from './Tenants';
 import { mockTenants } from '@/test/mocks/handlers';
 
+vi.mock('@/context/AuthContext', async () => {
+    const { useMockAuth } = await import('@/test/test-utils');
+    return { useAuth: useMockAuth };
+});
+
 describe('TenantsPage', () => {
     it('renders page title', async () => {
         render(<TenantsPage />);
@@ -171,17 +176,9 @@ describe('TenantsPage', () => {
             expect(screen.getByText('public')).toBeInTheDocument();
         });
 
-        // Find delete button (trash icon)
-        const deleteButtons = document.querySelectorAll('svg.lucide-trash-2');
-        expect(deleteButtons.length).toBeGreaterThan(0);
-
-        // Click delete on first tenant
-        const deleteButton = deleteButtons[0].closest('button');
-        if (deleteButton) {
-            fireEvent.click(deleteButton);
-        }
-
-        expect(confirmSpy).toHaveBeenCalled();
+        fireEvent.click(await screen.findByRole('button', { name: 'Delete public' }));
+        expect(confirmSpy).toHaveBeenCalledWith("Are you sure you want to delete tenant 'public'?");
+        await screen.findByText("Tenant 'public' deleted");
         confirmSpy.mockRestore();
     });
 });
