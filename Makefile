@@ -2,8 +2,8 @@
 # Pulsar Console - Development Makefile
 # =============================================================================
 
-.PHONY: help install dev-install lint format test run run-worker run-beat \
-        docker-up docker-down docker-logs migrate migrate-create clean
+.PHONY: help install dev-install lint format test run \
+        docker-up docker-down docker-logs clean
 
 # Default target
 help:
@@ -16,8 +16,6 @@ help:
 	@echo ""
 	@echo "Development:"
 	@echo "  run            Run the FastAPI development server"
-	@echo "  run-worker     Run Celery worker"
-	@echo "  run-beat       Run Celery beat scheduler"
 	@echo "  run-frontend   Run the React development server"
 	@echo ""
 	@echo "Code Quality:"
@@ -25,10 +23,6 @@ help:
 	@echo "  format         Format code"
 	@echo "  test           Run tests"
 	@echo "  test-cov       Run tests with coverage"
-	@echo ""
-	@echo "Database:"
-	@echo "  migrate        Run database migrations"
-	@echo "  migrate-create Create new migration"
 	@echo ""
 	@echo "Docker:"
 	@echo "  docker-up      Start infrastructure services"
@@ -56,12 +50,6 @@ dev-install:
 run:
 	cd backend && uv run --locked --extra dev uvicorn app.main:app --reload --port 8000
 
-run-worker:
-	cd backend && uv run --locked --extra dev celery -A app.worker.celery_app worker --loglevel=info
-
-run-beat:
-	cd backend && uv run --locked --extra dev celery -A app.worker.celery_app beat --loglevel=info
-
 run-frontend:
 	npm run dev
 
@@ -78,31 +66,17 @@ format:
 	cd backend && uv run --locked --extra dev ruff check --fix .
 
 test:
-	cd backend && uv run --locked --extra dev pytest
+	cd backend && TEST_INDENTIADB_URL=$${TEST_INDENTIADB_URL:-http://127.0.0.1:7001} uv run --locked --extra dev pytest
 
 test-cov:
-	cd backend && uv run --locked --extra dev pytest --cov=app --cov-report=html --cov-report=term
-
-# =============================================================================
-# Database
-# =============================================================================
-
-migrate:
-	cd backend && uv run --locked --extra dev alembic upgrade head
-
-migrate-create:
-	@read -p "Migration message: " msg; \
-	cd backend && uv run --locked --extra dev alembic revision --autogenerate -m "$$msg"
-
-migrate-down:
-	cd backend && uv run --locked --extra dev alembic downgrade -1
+	cd backend && TEST_INDENTIADB_URL=$${TEST_INDENTIADB_URL:-http://127.0.0.1:7001} uv run --locked --extra dev pytest --cov=app --cov-report=html --cov-report=term
 
 # =============================================================================
 # Docker
 # =============================================================================
 
 docker-up:
-	docker compose --profile standalone up -d postgres redis pulsar
+	docker compose --profile standalone up -d indentiadb pulsar
 
 docker-down:
 	docker compose --profile full --profile standalone down

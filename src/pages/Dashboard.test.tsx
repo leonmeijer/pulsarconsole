@@ -11,6 +11,14 @@ describe('DashboardPage', () => {
         vi.useRealTimers();
     });
 
+    it('links the measured backlog to the correct topic', async () => {
+        render(<DashboardPage />);
+        const link = await screen.findByRole('link', { name: /orders/ });
+        expect(link).toHaveAttribute('href', '/tenants/public/namespaces/default/topics/orders');
+        expect(link).toHaveTextContent('42');
+        expect(screen.getByText('7 subscriptions')).toBeInTheDocument();
+    });
+
     it('renders page title', () => {
         render(<DashboardPage />);
 
@@ -23,6 +31,8 @@ describe('DashboardPage', () => {
 
         await waitFor(() => {
             expect(screen.getByText(/Status/)).toBeInTheDocument();
+            expect(screen.getByText("Scheduler")).toHaveAttribute("data-ok", "true");
+            expect(screen.queryByText("Redis")).not.toBeInTheDocument();
         });
     });
 

@@ -10,7 +10,6 @@ resources:
   - ../k8s/base/serviceaccount.yaml
   - ../k8s/base/api-deployment.yaml
   - ../k8s/base/frontend-deployment.yaml
-  - ../k8s/base/worker-deployment.yaml
   - route.yaml
   - imagestream.yaml
 
@@ -32,22 +31,6 @@ patches:
   - target:
       kind: Deployment
       name: pulsar-console-frontend
-    patch: |-
-      - op: remove
-        path: /spec/template/spec/securityContext/runAsUser
-      - op: remove
-        path: /spec/template/spec/securityContext/fsGroup
-  - target:
-      kind: Deployment
-      name: pulsar-console-worker
-    patch: |-
-      - op: remove
-        path: /spec/template/spec/securityContext/runAsUser
-      - op: remove
-        path: /spec/template/spec/securityContext/fsGroup
-  - target:
-      kind: Deployment
-      name: pulsar-console-beat
     patch: |-
       - op: remove
         path: /spec/template/spec/securityContext/runAsUser

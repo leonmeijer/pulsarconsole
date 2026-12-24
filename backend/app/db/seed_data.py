@@ -1,17 +1,28 @@
 """Seed data for permissions and default roles."""
 
+from typing import TypedDict
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-
+from app.core.database import GraphSession
 from app.models.permission import Permission, PermissionAction, ResourceLevel
 from app.models.role import Role
 from app.models.role_permission import RolePermission
 
 
+class PermissionDefinition(TypedDict):
+    action: PermissionAction
+    resource_level: ResourceLevel
+    description: str
+
+
+class RoleDefinition(TypedDict):
+    description: str
+    is_system: bool
+    permissions: list[tuple[PermissionAction, ResourceLevel, str]]
+
+
 # Define all available permissions
-PERMISSION_DEFINITIONS = [
+PERMISSION_DEFINITIONS: list[PermissionDefinition] = [
     # Topic-level actions
     {
         "action": PermissionAction.produce,
@@ -107,14 +118,8 @@ PERMISSION_DEFINITIONS = [
 
 
 # Default system roles with their permissions
-# Permission patterns use: action:resource_level:resource_pattern
-# resource_pattern can be:
-#   - None (all resources)
-#   - "*" (all at that level)
-#   - "tenant/*" (all in tenant)
-#   - "tenant/namespace/*" (all in namespace)
-#   - "tenant/namespace/topic" (specific topic)
-DEFAULT_ROLES = {
+# Patterns can grant access to all resources, one tenant, one namespace or one topic.
+DEFAULT_ROLES: dict[str, RoleDefinition] = {
     "superuser": {
         "description": "Full system access - all permissions on all resources",
         "is_system": True,
@@ -200,7 +205,7 @@ DEFAULT_ROLES = {
 }
 
 
-async def seed_permissions(session: AsyncSession) -> dict[str, Permission]:
+async def seed_permissions(session: GraphSession) -> dict[str, Permission]:
     """
     Seed the permissions table with all available permissions.
 
@@ -214,14 +219,7 @@ async def seed_permissions(session: AsyncSession) -> dict[str, Permission]:
         key = f"{action.value}:{resource_level.value}"
 
         # Check if permission already exists
-        result = await session.execute(
-            select(Permission).where(
-                Permission.action == action,
-                Permission.resource_level == resource_level
-            )
-        )
-        existing = result.scalar_one_or_none()
-
+        existing = session.first(Permission, action=action, resource_level=resource_level)
         if existing:
             permissions[key] = existing
         else:
@@ -238,9 +236,7 @@ async def seed_permissions(session: AsyncSession) -> dict[str, Permission]:
 
 
 async def seed_default_roles(
-    session: AsyncSession,
-    environment_id: UUID,
-    permissions: dict[str, Permission]
+    session: GraphSession, environment_id: UUID, permissions: dict[str, Permission]
 ) -> dict[str, Role]:
     """
     Seed default system roles for an environment.
@@ -257,14 +253,7 @@ async def seed_default_roles(
 
     for role_name, role_def in DEFAULT_ROLES.items():
         # Check if role already exists
-        result = await session.execute(
-            select(Role).where(
-                Role.environment_id == environment_id,
-                Role.name == role_name
-            )
-        )
-        existing = result.scalar_one_or_none()
-
+        existing = session.first(Role, environment_id=environment_id, name=role_name)
         if existing:
             roles[role_name] = existing
             continue
@@ -283,9 +272,11 @@ async def seed_default_roles(
         for action, resource_level, resource_pattern in role_def["permissions"]:
             # Handle both enum objects and strings for backward compatibility/flexibility
             action_val = action.value if hasattr(action, "value") else action
-            resource_level_val = resource_level.value if hasattr(resource_level, "value") else resource_level
+            resource_level_val = (
+                resource_level.value if hasattr(resource_level, "value") else resource_level
+            )
             perm_key = f"{action_val}:{resource_level_val}"
-            
+
             if perm_key in permissions:
                 role_permission = RolePermission(
                     role_id=role.id,
@@ -300,7 +291,7 @@ async def seed_default_roles(
     return roles
 
 
-async def seed_rbac_data(session: AsyncSession, environment_id: UUID) -> None:
+async def seed_rbac_data(session: GraphSession, environment_id: UUID) -> None:
     """
     Seed all RBAC data for an environment.
 
@@ -314,4 +305,4 @@ async def seed_rbac_data(session: AsyncSession, environment_id: UUID) -> None:
     """
     permissions = await seed_permissions(session)
     await seed_default_roles(session, environment_id, permissions)
-    await session.commit()
+    await session.flush()

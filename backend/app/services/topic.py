@@ -4,13 +4,14 @@ import asyncio
 import re
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.database import GraphSession
+from app.core.events import event_bus
 from app.core.exceptions import DependencyError, NotFoundError, ValidationError
 from app.core.logging import get_logger
-from app.core.events import event_bus
 from app.repositories.stats import TopicStatsRepository
+from app.repositories.topic_schema import TopicSchemas
 from app.services.cache import CacheService
+from app.services.message_producer import topic_path
 from app.services.pulsar_admin import PulsarAdminService
 
 logger = get_logger(__name__)
@@ -24,14 +25,14 @@ class TopicService:
 
     def __init__(
         self,
-        session: AsyncSession,
+        session: GraphSession,
         pulsar_client: PulsarAdminService,
         cache: CacheService,
     ) -> None:
         self.session = session
         self.pulsar = pulsar_client
         self.cache = cache
-        self.stats_repo = TopicStatsRepository(session)
+        self.stats_repo = TopicStatsRepository(session, pulsar_client.environment_id)
 
     def validate_topic_name(self, name: str) -> None:
         """Validate topic name according to Pulsar naming rules."""
@@ -392,6 +393,10 @@ class TopicService:
 
         # Delete topic
         await self.pulsar.delete_topic(tenant, namespace, topic, persistent, force)
+        if persistent and self.pulsar.environment_id:
+            await TopicSchemas(
+                self.session.store, self.pulsar.environment_id, topic_path(tenant, namespace, topic)
+            ).clear()
 
         # Invalidate caches
         env_id = self.pulsar.environment_id or "default"

@@ -10,7 +10,7 @@ description: Build and run the app locally with Docker
 # Build all images
 ./run-docker-dev.sh build
 
-# Start full stack (postgres, redis, api, worker, beat, frontend)
+# Start full stack (indentiadb, api, frontend)
 ./run-docker-dev.sh start full
 ```
 
@@ -25,7 +25,7 @@ description: Build and run the app locally with Docker
 ## Start Commands
 
 ```bash
-./run-docker-dev.sh start            # Infrastructure only (postgres, redis)
+./run-docker-dev.sh start            # Infrastructure only (indentiadb)
 ./run-docker-dev.sh start full       # Full stack
 ./run-docker-dev.sh start api        # Infrastructure + API only
 ```
@@ -33,7 +33,6 @@ description: Build and run the app locally with Docker
 ## Management Commands
 
 ```bash
-./run-docker-dev.sh migrate          # Run database migrations
 ./run-docker-dev.sh logs             # Follow all logs
 ./run-docker-dev.sh logs api         # Follow API logs only
 ./run-docker-dev.sh ps               # Show running containers
@@ -55,11 +54,10 @@ description: Build and run the app locally with Docker
 - Frontend: http://localhost:3000
 - API: http://localhost:8001
 - API Docs: http://localhost:8001/docs
-- PostgreSQL: localhost:5434
-- Redis: localhost:6379
+- IndentiaDB CE: http://127.0.0.1:7001
 
 ## Notes
 
 - Pulsar connection is configured via `.env` file
-- Infrastructure (postgres, redis) runs locally in Docker
-- The full stack includes: api, worker, beat, frontend
+- Infrastructure (indentiadb) runs locally in Docker
+- The full stack includes: api, frontend

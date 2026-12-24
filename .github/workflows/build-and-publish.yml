@@ -120,3 +120,23 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           platforms: linux/amd64
+
+  build-migrator:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and verify the standalone v1 upgrade tool
+        env:
+          MIGRATOR_IMAGE: ${{ env.REGISTRY }}/${{ github.repository_owner }}/pulsarconsole-migrate:${{ env.RELEASE_TAG }}
+        run: |
+          migration/build.sh
+          docker run --rm --network none "$MIGRATOR_IMAGE" tables | grep -Fx notification_channels
+          docker push "$MIGRATOR_IMAGE"

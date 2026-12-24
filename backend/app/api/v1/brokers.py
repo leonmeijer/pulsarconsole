@@ -1,8 +1,9 @@
 """Broker API routes."""
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 
 from app.api.deps import BrokerSvc, CurrentApprovedUser
+from app.repositories.stats import Measurements
 from app.schemas import (
     BrokerConfigResponse,
     BrokerDetailResponse,
@@ -13,6 +14,7 @@ from app.schemas import (
     HealthResponse,
     LeaderBrokerResponse,
 )
+from app.services.dashboard import DashboardSnapshot, dashboard_snapshot
 
 router = APIRouter(prefix="/brokers", tags=["Brokers"])
 
@@ -46,18 +48,37 @@ async def get_leader_broker(_user: CurrentApprovedUser, service: BrokerSvc) -> L
 
 
 @router.get("/health", response_model=HealthResponse)
-async def health_check(_user: CurrentApprovedUser, service: BrokerSvc) -> HealthResponse:
+async def health_check(
+    request: Request, _user: CurrentApprovedUser, service: BrokerSvc
+) -> HealthResponse:
     """Perform health check on the Pulsar cluster."""
     data = await service.health_check()
+    scheduler = getattr(request.app.state, "scheduler", None)
+
+    # Resolving BrokerSvc already opened and read the CE graph for this request.
     return HealthResponse(
         status=data["status"],
         healthy=data["healthy"],
-        details={"broker_count": data["broker_count"]},
+        details={
+            "broker_count": data["broker_count"],
+            "database": True,
+            "scheduler": bool(scheduler and scheduler.healthy),
+        },
     )
 
 
+@router.get("/overview")
+async def overview(user: CurrentApprovedUser, service: BrokerSvc) -> DashboardSnapshot | None:
+    """Worker snapshots span all tenants, so only global admins may receive them."""
+    if not user.is_global_admin:
+        return None
+    return await dashboard_snapshot(Measurements(service.session, service.pulsar.environment_id))
+
+
 @router.get("/config/runtime", response_model=BrokerConfigResponse)
-async def get_runtime_config(_user: CurrentApprovedUser, service: BrokerSvc) -> BrokerConfigResponse:
+async def get_runtime_config(
+    _user: CurrentApprovedUser, service: BrokerSvc
+) -> BrokerConfigResponse:
     """Get broker runtime configuration."""
     config = await service.get_runtime_config()
     return BrokerConfigResponse(config=config)
@@ -70,14 +91,18 @@ async def get_internal_config(_user: CurrentApprovedUser, service: BrokerSvc) ->
 
 
 @router.get("/{broker_url:path}/details", response_model=BrokerDetailResponse)
-async def get_broker(broker_url: str, _user: CurrentApprovedUser, service: BrokerSvc) -> BrokerDetailResponse:
+async def get_broker(
+    broker_url: str, _user: CurrentApprovedUser, service: BrokerSvc
+) -> BrokerDetailResponse:
     """Get detailed stats for a specific broker."""
     data = await service.get_broker(broker_url)
     return BrokerDetailResponse(**data)
 
 
 @router.get("/{broker_url:path}/load", response_model=BrokerLoadResponse)
-async def get_broker_load(broker_url: str, _user: CurrentApprovedUser, service: BrokerSvc) -> BrokerLoadResponse:
+async def get_broker_load(
+    broker_url: str, _user: CurrentApprovedUser, service: BrokerSvc
+) -> BrokerLoadResponse:
     """Get load data for a specific broker."""
     data = await service.get_broker_load(broker_url)
     return BrokerLoadResponse(**data)

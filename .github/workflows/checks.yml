@@ -3,7 +3,7 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, v2, v2.1, v2.2]
 
 permissions:
   contents: read
@@ -24,6 +24,16 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    env:
+      TEST_INDENTIADB_URL: http://127.0.0.1:7001
+    services:
+      indentiadb:
+        image: ghcr.io/indentiaplatform/indentiadb:d4158d123e6e58f2fcc262f6366ffe9a2c65f64f
+        ports:
+          - 7001:7001
+        options: >-
+          --health-cmd "curl -fsS http://127.0.0.1:7001/ready"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     defaults:
       run:
         working-directory: backend
@@ -34,15 +44,21 @@ jobs:
           version: 0.14.0
           python-version: '3.15'
       - run: uv sync --locked --extra dev
+      - name: Check that the v2 runtime uses only CE for Console data
+        run: |
+          uv run --locked --extra dev python - <<'PYTHON'
+          import tomllib
+          from pathlib import Path
+          packages = {p["name"] for p in tomllib.loads(Path("uv.lock").read_text())["package"]}
+          assert packages.isdisjoint({"asyncpg", "psycopg", "psycopg2", "sqlalchemy", "alembic", "celery", "kombu", "redis"})
+          PYTHON
+          cd ..
+          for base in docker-compose.yml docker-compose.prod.yml; do
+            VERSION=v2-test INDENTIADB_URL=http://indentiadb:7001 INDENTIADB_TOKEN=fixture \
+              SECRET_KEY=fixture ENCRYPTION_KEY=fixture JWT_SECRET_KEY=fixture \
+              docker compose -p v2-test --profile '*' -f "$base" config --format json |
+              jq -e '(. | tostring | test("postgres|alembic|redis|celery";"i") | not)
+                and (.services | has("worker") or has("beat") | not)
+                and (.services.api.environment | .INDENTIADB_URL and (has("DATABASE_URL") | not))'
+          done
       - run: uv run --locked --extra dev pytest
-
-  data-migration:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      matrix:
-        mode: [dev, prod]
-    steps:
-      - uses: actions/checkout@v7
-      - run: shellcheck scripts/{migrate-data,test-data-migration}.sh
-      - run: scripts/test-data-migration.sh --${{ matrix.mode }}

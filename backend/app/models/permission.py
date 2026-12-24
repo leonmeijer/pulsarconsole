@@ -1,37 +1,25 @@
 """Permission model for RBAC."""
 
 import enum
-from typing import TYPE_CHECKING
-
-from sqlalchemy import String, Text, Enum as SQLEnum
-from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import BaseModel
 
-if TYPE_CHECKING:
-    from app.models.role_permission import RolePermission
 
-
-class PermissionAction(str, enum.Enum):
+class PermissionAction(enum.StrEnum):
     """Available permission actions (Pulsar operations)."""
 
-    # Topic-level actions
     produce = "produce"
     consume = "consume"
-
-    # Namespace-level actions
     functions = "functions"
     sources = "sources"
     sinks = "sinks"
     packages = "packages"
-
-    # Administrative actions
     admin = "admin"
     read = "read"
     write = "write"
 
 
-class ResourceLevel(str, enum.Enum):
+class ResourceLevel(enum.StrEnum):
     """Resource levels for permissions."""
 
     cluster = "cluster"
@@ -43,28 +31,9 @@ class ResourceLevel(str, enum.Enum):
 class Permission(BaseModel):
     """Permission definition for RBAC."""
 
-    __tablename__ = "permissions"
-
-    # Permission definition
-    action: Mapped[PermissionAction] = mapped_column(
-        SQLEnum(PermissionAction),
-        nullable=False,
-    )
-    resource_level: Mapped[ResourceLevel] = mapped_column(
-        SQLEnum(ResourceLevel),
-        nullable=False,
-    )
-    description: Mapped[str | None] = mapped_column(
-        Text,
-        nullable=True,
-    )
-
-    # Relationships
-    role_permissions: Mapped[list["RolePermission"]] = relationship(
-        "RolePermission",
-        back_populates="permission",
-        cascade="all, delete-orphan",
-    )
+    action: PermissionAction
+    resource_level: ResourceLevel
+    description: str | None = None
 
     def __repr__(self) -> str:
         return f"<Permission(action='{self.action}', resource_level='{self.resource_level}')>"

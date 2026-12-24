@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.models.user import User
 from app.models.role import Role
@@ -21,7 +21,7 @@ from app.db.seed_data import seed_rbac_data, PERMISSION_DEFINITIONS, DEFAULT_ROL
 class RBACService:
     """Service for Role-Based Access Control operations."""
 
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: GraphSession):
         self.db = db
         self.user_repo = UserRepository(db)
         self.role_repo = RoleRepository(db)
@@ -541,7 +541,7 @@ class RBACService:
         )
 
         # Collect all permissions from all roles
-        permissions = []
+        effective: list[dict[str, str | None]] = []
         seen = set()
 
         for user_role in user_roles:
@@ -554,14 +554,14 @@ class RBACService:
                     key = (perm.action.value, perm.resource_level.value, rp.resource_pattern)
                     if key not in seen:
                         seen.add(key)
-                        permissions.append({
+                        effective.append({
                             "action": perm.action.value,
                             "resource_level": perm.resource_level.value,
                             "resource_pattern": rp.resource_pattern,
                             "source": f"role:{role.name}" if role else "unknown",
                         })
 
-        return permissions
+        return effective
 
     # =========================================================================
     # User Management

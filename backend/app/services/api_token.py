@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.config import settings
 from app.core.security import (
@@ -25,7 +25,7 @@ from app.repositories.environment import EnvironmentRepository
 class ApiTokenService:
     """Service for managing API tokens."""
 
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: GraphSession):
         self.db = db
         self.token_repo = ApiTokenRepository(db)
         self.user_repo = UserRepository(db)

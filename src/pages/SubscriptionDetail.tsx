@@ -1,14 +1,12 @@
 import { motion } from "framer-motion";
 import {
     RefreshCcw,
-    ArrowLeft,
     Users,
     Activity,
     AlertTriangle,
     SkipForward,
     ChevronDown,
     ChevronRight,
-    Radio,
     Trash2,
     Clock,
     RotateCcw,
@@ -18,7 +16,7 @@ import {
     Star
 } from "lucide-react";
 import { useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
     useSubscription,
@@ -278,14 +276,7 @@ export default function SubscriptionDetailPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <div className="flex items-center gap-3 mb-2">
-                        <Link
-                            to={`/tenants/${tenant}/namespaces/${namespace}/topics/${topic}/subscriptions`}
-                            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-                        >
-                            <ArrowLeft size={20} />
-                        </Link>
                         <h1 className="text-3xl font-bold flex items-center gap-3">
-                            <Radio size={28} className="text-primary" />
                             {subscription}
                         </h1>
                         <button
@@ -307,16 +298,10 @@ export default function SubscriptionDetailPage() {
                             />
                         </button>
                     </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Link to={`/tenants/${tenant}/namespaces`} className="hover:text-primary">{tenant}</Link>
-                        <span>/</span>
-                        <Link to={`/tenants/${tenant}/namespaces/${namespace}/topics`} className="hover:text-primary">{namespace}</Link>
-                        <span>/</span>
-                        <Link to={`/tenants/${tenant}/namespaces/${namespace}/topics/${topic}`} className="hover:text-primary">{topic}</Link>
-                    </div>
                 </div>
                 <div className="flex gap-3">
                     <button
+                        aria-label="Refresh subscription"
                         onClick={() => refetch()}
                         className="p-3 glass rounded-xl hover:bg-white/10 transition-all active:scale-95"
                     >
@@ -456,7 +441,7 @@ export default function SubscriptionDetailPage() {
                     >
                         <h2 className="text-lg font-semibold mb-4">Properties</h2>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                            <div className="group relative">
+                            <div className="pc-stat" tabIndex={0}>
                                 <div className="text-sm text-muted-foreground flex items-center gap-1 cursor-help">
                                     Durable
                                     <Info size={12} className="opacity-50" />
@@ -474,11 +459,11 @@ export default function SubscriptionDetailPage() {
                                         </>
                                     )}
                                 </div>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     A durable subscription persists even when there are no active consumers. Messages are retained until acknowledged. Non-durable subscriptions are deleted when the last consumer disconnects.
                                 </div>
                             </div>
-                            <div className="group relative">
+                            <div className="pc-stat" tabIndex={0}>
                                 <div className="text-sm text-muted-foreground flex items-center gap-1 cursor-help">
                                     Replicated
                                     <Info size={12} className="opacity-50" />
@@ -496,21 +481,21 @@ export default function SubscriptionDetailPage() {
                                         </>
                                     )}
                                 </div>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     A replicated subscription is synchronized across multiple clusters in a geo-replicated setup. This ensures consumers in different regions see the same subscription state.
                                 </div>
                             </div>
-                            <div className="group relative">
+                            <div className="pc-stat" tabIndex={0}>
                                 <div className="text-sm text-muted-foreground flex items-center gap-1 cursor-help">
                                     Expired Messages Rate
                                     <Info size={12} className="opacity-50" />
                                 </div>
                                 <div className="font-medium mt-1">{formatRate(detail.msg_rate_expired || 0)}</div>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     The rate at which messages are being expired (removed) from this subscription due to TTL (Time-To-Live) policies. High rates may indicate consumers are not keeping up.
                                 </div>
                             </div>
-                            <div className="group relative">
+                            <div className="pc-stat" tabIndex={0}>
                                 <div className="text-sm text-muted-foreground flex items-center gap-1 cursor-help">
                                     Unacked Messages
                                     <Info size={12} className="opacity-50" />
@@ -521,7 +506,7 @@ export default function SubscriptionDetailPage() {
                                 )}>
                                     {(detail.unacked_messages || 0).toLocaleString()}
                                 </div>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     Messages that have been delivered to consumers but not yet acknowledged. High numbers may indicate slow processing or consumer issues. These messages will be redelivered if not acknowledged.
                                 </div>
                             </div>
@@ -537,7 +522,7 @@ export default function SubscriptionDetailPage() {
                     >
                         <h2 className="text-lg font-semibold mb-4">Actions</h2>
                         <div className="flex flex-wrap gap-3">
-                            <div className="group relative">
+                            <div className="pc-action">
                                 <button
                                     onClick={() => setShowSkipConfirm(true)}
                                     disabled={detail.msg_backlog === 0 || skipAll.isPending}
@@ -546,11 +531,11 @@ export default function SubscriptionDetailPage() {
                                     <SkipForward size={18} />
                                     Skip All Messages
                                 </button>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     Immediately skip all messages in the backlog without consuming them. This clears the entire backlog and cannot be undone. Use with caution.
                                 </div>
                             </div>
-                            <div className="group relative">
+                            <div className="pc-action">
                                 <button
                                     onClick={() => setShowSkipCount(true)}
                                     disabled={detail.msg_backlog === 0}
@@ -559,11 +544,11 @@ export default function SubscriptionDetailPage() {
                                     <SkipForward size={18} />
                                     Skip N Messages
                                 </button>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     Skip a specific number of messages from the backlog. Useful for skipping past problematic messages that are causing consumer failures.
                                 </div>
                             </div>
-                            <div className="group relative">
+                            <div className="pc-action">
                                 <button
                                     onClick={() => setShowResetCursor(true)}
                                     className="flex items-center gap-2 px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-colors"
@@ -571,7 +556,7 @@ export default function SubscriptionDetailPage() {
                                     <RotateCcw size={18} />
                                     Reset Cursor
                                 </button>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     Reset the subscription cursor to a specific timestamp. All messages published after this timestamp will be redelivered to consumers. Useful for replaying messages.
                                 </div>
                             </div>

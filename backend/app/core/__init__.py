@@ -10,16 +10,12 @@ from app.core.exceptions import (
     DependencyError,
 )
 from app.core.logging import get_logger, setup_logging
-from app.core.redis import get_redis, init_redis
 from app.core.security import encrypt_value, decrypt_value
 
 __all__ = [
     # Database
     "get_db",
     "init_db",
-    # Redis
-    "get_redis",
-    "init_redis",
     # Exceptions
     "PulsarConsoleError",
     "NotFoundError",

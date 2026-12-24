@@ -1,7 +1,8 @@
+import TopicSchemaDialog from "@/components/TopicSchemaDialog";
+import MessageComposer from "@/components/MessageComposer";
 import { motion } from "framer-motion";
 import {
     RefreshCcw,
-    ArrowLeft,
     Send,
     Database,
     Eye,
@@ -28,12 +29,14 @@ import {
     AlertTriangle,
 } from "lucide-react";
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useTopic, useSubscriptions, useBrowseMessages, useExamineMessages, useDeleteTopic, useTruncateTopic, queryKeys } from "@/api/hooks";
 import { useAutoRefresh, formatLastRefresh } from "@/hooks/useAutoRefresh";
 import type { Message, MessagePayload } from "@/api/types";
 import { cn } from "@/lib/utils";
+import MessageResults from "@/components/shared/MessageResults";
+import PayloadSize from "@/components/shared/PayloadSize";
 import { formatBytes } from "@/lib/format";
 import { TopicPartitionEditor, ConfirmDialog, JsonTreeViewer } from "@/components/shared";
 import { useFavorites } from "@/context/FavoritesContext";
@@ -144,7 +147,7 @@ function CollapsibleSection({
     const [open, setOpen] = useCollapseState(storageKey, defaultOpen);
     return (
         <div id={id}>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap gap-2 items-center justify-between mb-4">
                 <button
                     type="button"
                     onClick={() => setOpen(!open)}
@@ -203,7 +206,6 @@ function PayloadViewer({ payload }: { payload: MessagePayload }) {
             return (
                 <div className="text-sm">
                     <span className="text-muted-foreground">Binary data</span>
-                    {payload.size && <span className="ml-2">({formatBytes(payload.size)})</span>}
                     {payload.raw && (
                         <pre className="mt-2 font-mono text-xs bg-black/20 p-2 rounded overflow-x-auto">
                             {payload.raw.slice(0, 200)}
@@ -228,8 +230,8 @@ function PayloadViewer({ payload }: { payload: MessagePayload }) {
     };
 
     return (
-        <div className="bg-white/5 rounded-lg p-3">
-            <div
+        <div className="bg-white/5 rounded-lg p-3 overflow-x-auto">
+            <button type="button" aria-expanded={expanded}
                 className="flex items-center gap-2 cursor-pointer"
                 onClick={() => setExpanded(!expanded)}
             >
@@ -237,12 +239,7 @@ function PayloadViewer({ payload }: { payload: MessagePayload }) {
                 <span className="text-xs text-muted-foreground uppercase">
                     {label}
                 </span>
-                {payload.size && (
-                    <span className="text-xs text-muted-foreground">
-                        ({formatBytes(payload.size)})
-                    </span>
-                )}
-            </div>
+            </button>
             {expanded && <div className="mt-2">{renderContent()}</div>}
         </div>
     );
@@ -251,9 +248,13 @@ function PayloadViewer({ payload }: { payload: MessagePayload }) {
 function MessageCard({ message }: { message: Message }) {
     const [showDetails, setShowDetails] = useState(false);
 
-    const copyToClipboard = (text: string) => {
-        navigator.clipboard.writeText(text);
-        toast.success("Copied to clipboard");
+    const copyToClipboard = async (text: string) => {
+        try {
+            await navigator.clipboard.writeText(text);
+            toast.success("Copied to clipboard");
+        } catch {
+            toast.error("Clipboard unavailable");
+        }
     };
 
     // Try to get a meaningful identifier from the message
@@ -293,16 +294,17 @@ function MessageCard({ message }: { message: Message }) {
             className="glass rounded-xl p-4 space-y-3"
         >
             <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                     <div className="p-2 bg-primary/10 rounded-lg">
                         <FileText size={18} className="text-primary" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <div className="font-medium truncate max-w-md" title={title}>{title}</div>
                         {message.message_id && (
                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <span className="font-mono">{message.message_id.slice(0, 20)}...</span>
+                                <span className="font-mono">{message.message_id.length > 20 ? message.message_id.slice(0, 20) + "…" : message.message_id}</span>
                                 <button
+                                    aria-label="Copy message ID"
                                     onClick={() => copyToClipboard(message.message_id!)}
                                     className="hover:text-primary"
                                 >
@@ -314,6 +316,8 @@ function MessageCard({ message }: { message: Message }) {
                 </div>
                 {hasDetails && (
                     <button
+                        aria-label="Message metadata"
+                        aria-expanded={showDetails}
                         onClick={() => setShowDetails(!showDetails)}
                         className="text-muted-foreground hover:text-primary"
                     >
@@ -322,7 +326,7 @@ function MessageCard({ message }: { message: Message }) {
                 )}
             </div>
 
-            <div className="flex items-center gap-4 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 {message.publish_time && (
                     <div className="flex items-center gap-1">
                         <Clock size={14} />
@@ -335,6 +339,7 @@ function MessageCard({ message }: { message: Message }) {
                         {message.producer_name}
                     </div>
                 )}
+                <PayloadSize bytes={message.payload.size} />
                 {message.redelivery_count > 0 && (
                     <div className="text-orange-400">
                         Redelivered {message.redelivery_count}x
@@ -393,10 +398,13 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
     subscriptions: { name: string }[];
 }>(function MessageBrowser({ tenant, namespace, topic, subscriptions }, ref) {
     const [browseMode, setBrowseMode] = useState<'subscription' | 'all'>('all');
-    const [selectedSub, setSelectedSub] = useState(subscriptions[0]?.name || "");
+    const [preferredSub, setPreferredSub] = useState("");
+    const selectedSub = subscriptions.find(sub => sub.name === preferredSub)?.name ?? subscriptions[0]?.name ?? "";
     const [initialPosition, setInitialPosition] = useState<'earliest' | 'latest'>('earliest');
     const [messageCount, setMessageCount] = useState(10);
-    const [messages, setMessages] = useState<Message[]>([]);
+    const [batch, setBatch] = useState<{ source: string; messages: Message[] }>();
+    const source = browseMode === "all" ? "all:" + initialPosition : "subscription:" + selectedSub;
+    const messages = batch?.source === source ? batch.messages : [];
     const [open, setOpen] = useCollapseState('message-browser', true);
 
     const browseMessages = useBrowseMessages(tenant, namespace, topic, selectedSub, messageCount);
@@ -409,16 +417,17 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
             toast.error("Select a subscription first");
             return;
         }
+        setBatch(undefined);
         try {
             if (mode === 'all') {
                 const result = await examineMessages.mutateAsync({ initial_position: position });
-                setMessages(result.messages);
+                setBatch({ source: "all:" + position, messages: result.messages });
                 if (result.messages.length === 0) {
                     toast.info("No messages in this topic");
                 }
             } else {
                 const result = await browseMessages.mutateAsync({});
-                setMessages(result.messages);
+                setBatch({ source: "subscription:" + selectedSub, messages: result.messages });
                 if (result.messages.length === 0) {
                     toast.info("No messages in this subscription");
                 }
@@ -460,7 +469,7 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
             <>
             <div className="glass p-4 rounded-xl">
                 {/* Browse Mode Toggle */}
-                <div className="flex gap-2 mb-4">
+                <div className="flex flex-wrap gap-2 mb-4">
                     <button
                         onClick={() => setBrowseMode('all')}
                         className={cn(
@@ -493,14 +502,14 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
                             </label>
                             <select
                                 value={selectedSub}
-                                onChange={(e) => setSelectedSub(e.target.value)}
+                                onChange={(e) => setPreferredSub(e.target.value)}
                                 className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-primary"
                             >
                                 {subscriptions.length === 0 ? (
-                                    <option value="" className="bg-gray-900">No subscriptions available</option>
+                                    <option value="" className="bg-popover">No subscriptions available</option>
                                 ) : (
                                     subscriptions.map((sub) => (
-                                        <option key={sub.name} value={sub.name} className="bg-gray-900">
+                                        <option key={sub.name} value={sub.name} className="bg-popover">
                                             {sub.name}
                                         </option>
                                     ))
@@ -517,8 +526,8 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
                                 onChange={(e) => setInitialPosition(e.target.value as 'earliest' | 'latest')}
                                 className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-primary"
                             >
-                                <option value="earliest" className="bg-gray-900">Earliest (oldest messages)</option>
-                                <option value="latest" className="bg-gray-900">Latest (newest messages)</option>
+                                <option value="earliest" className="bg-popover">Earliest (oldest messages)</option>
+                                <option value="latest" className="bg-popover">Latest (newest messages)</option>
                             </select>
                         </div>
                     )}
@@ -531,10 +540,10 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
                             onChange={(e) => setMessageCount(parseInt(e.target.value))}
                             className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-primary"
                         >
-                            <option value={5} className="bg-gray-900">5</option>
-                            <option value={10} className="bg-gray-900">10</option>
-                            <option value={25} className="bg-gray-900">25</option>
-                            <option value={50} className="bg-gray-900">50</option>
+                            <option value={5} className="bg-popover">5</option>
+                            <option value={10} className="bg-popover">10</option>
+                            <option value={25} className="bg-popover">25</option>
+                            <option value={50} className="bg-popover">50</option>
                         </select>
                     </div>
                     <button
@@ -555,14 +564,9 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
             </div>
 
             {messages.length > 0 && (
-                <div className="space-y-3">
-                    <div className="text-sm text-muted-foreground">
-                        Showing {messages.length} message(s)
-                    </div>
-                    {messages.map((message) => (
-                        <MessageCard key={message.index} message={message} />
-                    ))}
-                </div>
+                <MessageResults messages={messages}>
+                    {message => <MessageCard key={message.index + ":" + message.message_id} message={message} />}
+                </MessageResults>
             )}
             </>
             )}
@@ -572,6 +576,15 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
 
 export default function TopicDetailPage() {
     const { tenant, namespace, topic } = useParams<{ tenant: string; namespace: string; topic: string }>();
+    const [search, setSearch] = useSearchParams();
+    const composing = search.get("compose") === "1";
+    const resource = `${tenant}/${namespace}/${topic}`;
+    const setComposer = (open: boolean) => {
+        const next = new URLSearchParams(search);
+        if (open) next.set("compose", "1");
+        else next.delete("compose");
+        setSearch(next, { replace: !open });
+    };
     const navigate = useNavigate();
 
     const {
@@ -580,7 +593,7 @@ export default function TopicDetailPage() {
         refresh,
         lastRefresh,
     } = useAutoRefresh({
-        enabled: true,
+        enabled: !composing,
         interval: 10000, // 10 seconds
         queryKeys: [
             queryKeys.topic(tenant!, namespace!, topic!),
@@ -639,32 +652,30 @@ export default function TopicDetailPage() {
         }
     };
 
+    if (composing && tenant && namespace && topic) {
+        return (
+            <PermissionGate action="produce" resourceLevel="topic" resourcePath={resource} showDenied>
+                <MessageComposer
+                    key={resource}
+                    tenant={tenant}
+                    namespace={namespace}
+                    topic={topic}
+                    onClose={() => setComposer(false)}
+                />
+            </PermissionGate>
+        );
+    }
+
     return (
         <div className="space-y-8">
             <div className="flex items-center justify-between">
                 <div>
-                    <div className="flex items-center gap-2 text-muted-foreground mb-2 flex-wrap">
-                        <Link to="/tenants" className="hover:text-primary flex items-center gap-1">
-                            <ArrowLeft size={16} />
-                            Tenants
-                        </Link>
-                        <span>/</span>
-                        <Link to={`/tenants/${tenant}/namespaces`} className="hover:text-primary">
-                            {tenant}
-                        </Link>
-                        <span>/</span>
-                        <Link to={`/tenants/${tenant}/namespaces/${namespace}/topics`} className="hover:text-primary">
-                            {namespace}
-                        </Link>
-                        <span>/</span>
-                        <span className="text-foreground">{topic}</span>
-                    </div>
                     <h1 className="text-3xl font-bold">{topic}</h1>
                     <p className="text-muted-foreground mt-1">Topic details, subscriptions, and message browser.</p>
                 </div>
                 <div className="flex items-center gap-3">
                     {/* Auto-refresh indicator */}
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <div className="flex max-sm:w-full items-center gap-2 text-sm text-muted-foreground">
                         <Clock size={14} />
                         <span>Updated {formatLastRefresh(lastRefresh)}</span>
                     </div>
@@ -705,11 +716,28 @@ export default function TopicDetailPage() {
                             Delete
                         </button>
                     </PermissionGate>
+                    {tenant && namespace && topic && topicData && (
+                        <PermissionGate action="write" resourceLevel="topic" resourcePath={resource}>
+                            <TopicSchemaDialog key={resource} tenant={tenant} namespace={namespace} topic={topic} />
+                        </PermissionGate>
+                    )}
+                    <PermissionGate action="produce" resourceLevel="topic" resourcePath={resource}>
+                        <button
+                            type="button"
+                            onClick={() => setComposer(true)}
+                            disabled={!topicData || topicLoading}
+                            className="flex items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                        >
+                            <Send size={18} />
+                            Send message
+                        </button>
+                    </PermissionGate>
                     <button
                         type="button"
                         onClick={handleBrowseLatest}
+                        disabled={!topicData || topicLoading}
                         title="Browse latest messages"
-                        className="flex items-center gap-2 px-4 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all active:scale-95"
+                        className="flex items-center gap-2 border border-border hover:bg-muted"
                     >
                         <Eye size={18} />
                         Browse
@@ -739,7 +767,7 @@ export default function TopicDetailPage() {
                                     : `${topicData.stats.average_msg_size.toFixed(0)} B`}
                             </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-6 mb-3">
+                        <div className="grid grid-cols-2 gap-4 mb-3">
                             <div>
                                 <div className="flex items-center justify-between text-sm mb-1">
                                     <span className="text-green-400 font-medium">Inbound</span>
@@ -768,7 +796,7 @@ export default function TopicDetailPage() {
                     </motion.div>
 
                     {/* Stats Grid */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="pc-topic-metrics grid grid-cols-2 md:grid-cols-4 gap-4">
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -902,53 +930,53 @@ export default function TopicDetailPage() {
                     <div className="glass p-6 rounded-xl">
                         <h2 className="text-lg font-semibold mb-4">Internal Statistics</h2>
                         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
-                            <div className="group relative">
+                            <div className="pc-stat" tabIndex={0}>
                                 <div className="text-muted-foreground flex items-center gap-1 cursor-help">
                                     Entries Added
                                     <Info size={12} className="opacity-50" />
                                 </div>
                                 <div className="font-medium">{topicData.internal_stats.entries_added_counter.toLocaleString()}</div>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     Messages published since the broker loaded this topic. Resets to 0 when the broker restarts or the topic is unloaded. May be lower than Total Entries if messages existed before the last broker restart.
                                 </div>
                             </div>
-                            <div className="group relative">
+                            <div className="pc-stat" tabIndex={0}>
                                 <div className="text-muted-foreground flex items-center gap-1 cursor-help">
                                     Total Entries
                                     <Info size={12} className="opacity-50" />
                                 </div>
                                 <div className="font-medium">{topicData.internal_stats.number_of_entries.toLocaleString()}</div>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     Current number of entries stored in the topic across all ledgers. This decreases when messages are acknowledged and cleaned up by retention policies.
                                 </div>
                             </div>
-                            <div className="group relative">
+                            <div className="pc-stat" tabIndex={0}>
                                 <div className="text-muted-foreground flex items-center gap-1 cursor-help">
                                     Total Size
                                     <Info size={12} className="opacity-50" />
                                 </div>
                                 <div className="font-medium">{formatBytes(topicData.internal_stats.total_size)}</div>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     Total storage size of all entries in the topic across all ledgers in BookKeeper. Includes message payloads, headers, and metadata.
                                 </div>
                             </div>
-                            <div className="group relative">
+                            <div className="pc-stat" tabIndex={0}>
                                 <div className="text-muted-foreground flex items-center gap-1 cursor-help">
                                     Ledger Entries
                                     <Info size={12} className="opacity-50" />
                                 </div>
                                 <div className="font-medium">{topicData.internal_stats.current_ledger_entries.toLocaleString()}</div>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     Number of entries in the current active ledger. Pulsar uses Apache BookKeeper ledgers to store messages. When a ledger reaches its size limit, a new one is created.
                                 </div>
                             </div>
-                            <div className="group relative">
+                            <div className="pc-stat" tabIndex={0}>
                                 <div className="text-muted-foreground flex items-center gap-1 cursor-help">
                                     Ledger Size
                                     <Info size={12} className="opacity-50" />
                                 </div>
                                 <div className="font-medium">{formatBytes(topicData.internal_stats.current_ledger_size)}</div>
-                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-[#1a1a2e] text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-normal w-64 pointer-events-none shadow-xl border border-white/10 z-10">
+                                <div className="pc-stat-help">
                                     Size of the current active ledger in bytes. When this reaches the configured maximum ledger size, Pulsar rolls over to a new ledger automatically.
                                 </div>
                             </div>
@@ -1116,6 +1144,7 @@ export default function TopicDetailPage() {
                     {/* Message Browser — rendered unconditionally so the header
                         Browse shortcut works even on topics without subscriptions. */}
                     <MessageBrowser
+                        key={JSON.stringify([tenant, namespace, topic])}
                         ref={messageBrowserRef}
                         tenant={tenant!}
                         namespace={namespace!}

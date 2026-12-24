@@ -579,19 +579,33 @@ export interface NotificationCountResponse {
 }
 
 // Dashboard Types
+export interface DashboardSnapshot {
+  sampled_at: string | null;
+  subscriptions: number;
+  consumers: number;
+  storage_size: number;
+  throughput_in: number;
+  throughput_out: number;
+  backlog: number;
+  largest_backlogs: Array<{ tenant: string; namespace: string; topic: string; messages: number }>;
+}
+
 export interface DashboardStats {
+  tenantRows: Tenant[];
+  brokerRows: Broker[];
+  snapshot: DashboardSnapshot | null;
   tenants: number;
   namespaces: number;
   topics: number;
-  subscriptions: number;
+  subscriptions: number | null;
   producers: number;
   consumers: number;
   brokers: number;
   msg_rate_in: number;
   msg_rate_out: number;
-  throughput_in: number;
-  throughput_out: number;
-  storage_size: number;
+  throughput_in: number | null;
+  throughput_out: number | null;
+  storage_size: number | null;
   backlog_size: number;
 }
 
@@ -599,9 +613,8 @@ export interface HealthStatus {
   overall: "healthy" | "degraded" | "unhealthy";
   pulsar_connection: boolean;
   database_connection: boolean;
-  redis_connection: boolean;
+  scheduler_connection: boolean;
   broker_count: number;
-  unhealthy_brokers: number;
   last_check: string;
 }
 

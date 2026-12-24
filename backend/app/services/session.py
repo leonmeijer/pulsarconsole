@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.models.session import Session
 from app.models.user import User
@@ -14,7 +14,7 @@ from app.repositories.user import UserRepository
 class SessionService:
     """Service for session management operations."""
 
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: GraphSession):
         self.db = db
         self.session_repo = SessionRepository(db)
         self.user_repo = UserRepository(db)

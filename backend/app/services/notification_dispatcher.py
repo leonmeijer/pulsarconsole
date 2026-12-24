@@ -1,5 +1,6 @@
 """Service for dispatching notifications to external channels."""
 
+import asyncio
 import smtplib
 import time
 from dataclasses import dataclass
@@ -46,7 +47,7 @@ class NotificationDispatcher:
             elif channel_type == ChannelType.SLACK:
                 return await self._send_slack(config, notification)
             elif channel_type == ChannelType.EMAIL:
-                return await self._send_email(config, notification)
+                return await asyncio.to_thread(self._send_email, config, notification)
             else:
                 return DispatchResult(
                     success=False,
@@ -207,7 +208,7 @@ class NotificationDispatcher:
                 latency_ms=latency,
             )
 
-    async def _send_email(
+    def _send_email(
         self,
         config: dict[str, Any],
         notification: Notification,
@@ -283,10 +284,10 @@ Time: {notification.created_at.isoformat()}
             use_tls = config.get("smtp_use_tls", True)
 
             if use_tls:
-                server = smtplib.SMTP(smtp_host, smtp_port)
+                server = smtplib.SMTP(smtp_host, smtp_port, timeout=self.timeout)
                 server.starttls()
             else:
-                server = smtplib.SMTP(smtp_host, smtp_port)
+                server = smtplib.SMTP(smtp_host, smtp_port, timeout=self.timeout)
 
             try:
                 if config.get("smtp_user") and config.get("smtp_password"):

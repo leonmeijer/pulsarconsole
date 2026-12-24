@@ -1,0 +1,9 @@
+**
+!backend/app/**
+!migration/import_v1.py
+!migration/wizard.py
+!migration/wizard.html
+!migration/pg19/alembic/**
+!migration/pg19/alembic.ini
+**/__pycache__/
+**/*.pyc

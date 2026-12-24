@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.api.deps import (
     get_db,
@@ -111,14 +111,14 @@ class PulsarTokenCapabilityResponse(BaseModel):
 
 
 async def get_token_service(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db,scope="function")],
 ) -> ApiTokenService:
     """Get API token service."""
     return ApiTokenService(db)
 
 
 async def get_active_environment(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db,scope="function")],
 ) -> tuple[UUID, str] | None:
     """Get the active environment ID and name."""
     from app.repositories.environment import EnvironmentRepository
@@ -297,7 +297,7 @@ async def revoke_all_tokens(
 async def get_pulsar_token_capability(
     current_user: CurrentActiveUser,
     token_service: TokenServiceDep,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db,scope="function")],
 ) -> PulsarTokenCapabilityResponse:
     """Check if Pulsar token generation is available for the active environment."""
     env_info = await get_active_environment(db)
@@ -324,7 +324,7 @@ async def generate_pulsar_token(
     request: GeneratePulsarTokenRequest,
     current_user: CurrentActiveUser,
     token_service: TokenServiceDep,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db,scope="function")],
 ) -> PulsarTokenResponse:
     """
     Generate a Pulsar JWT token for the active environment.
@@ -367,7 +367,7 @@ async def set_pulsar_token_secret(
     request: SetPulsarSecretRequest,
     current_user: CurrentSuperuser,
     token_service: TokenServiceDep,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db,scope="function")],
 ) -> None:
     """
     Set the Pulsar token secret key for the active environment.
@@ -400,7 +400,7 @@ async def set_pulsar_token_secret(
 async def remove_pulsar_token_secret(
     current_user: CurrentSuperuser,
     token_service: TokenServiceDep,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db,scope="function")],
 ) -> None:
     """
     Remove the Pulsar token secret key from the active environment.

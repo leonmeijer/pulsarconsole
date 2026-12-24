@@ -1,0 +1,651 @@
+@prefix igov: <https://id.indentia.ai/governance/> .
+@prefix iid: <https://id.indentia.ai/identity/> .
+@prefix imsg: <https://id.indentia.ai/messaging/> .
+@prefix ionto: <https://id.indentia.ai/ontology/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+igov:pulsarAction a owl:DatatypeProperty ;
+    rdfs:label "action"@en,
+        "actie"@nl ;
+    rdfs:comment "Pulsar action."@en,
+        "Pulsar-kenmerk voor actie."@nl ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+igov:pulsarAppliesTo a owl:ObjectProperty ;
+    rdfs:label "applies to"@en,
+        "geldt voor"@nl ;
+    rdfs:comment "Pulsar applies to."@en,
+        "Pulsar-kenmerk voor geldt voor."@nl ;
+    rdfs:domain igov:PulsarPermission ;
+    rdfs:range igov:PulsarResourceScope .
+
+igov:pulsarDefinition a owl:ObjectProperty ;
+    rdfs:label "definition"@en,
+        "rechtdefinitie"@nl ;
+    rdfs:comment "Pulsar definition."@en,
+        "Pulsar-kenmerk voor rechtdefinitie."@nl ;
+    rdfs:domain igov:PulsarRolePermission ;
+    rdfs:range igov:PulsarPermissionDefinition .
+
+igov:pulsarGrantsPermission a owl:ObjectProperty ;
+    rdfs:label "grants permission"@en,
+        "verleent recht"@nl ;
+    rdfs:comment "Explicit grant. Effective authorization also depends on the console policy."@en,
+        "Pulsar-kenmerk voor verleent recht."@nl ;
+    rdfs:domain iid:PulsarRole ;
+    rdfs:range igov:PulsarPermission .
+
+igov:pulsarPattern a owl:DatatypeProperty ;
+    rdfs:label "pattern"@en,
+        "bronpatroon"@nl ;
+    rdfs:comment "Pulsar pattern."@en,
+        "Pulsar-kenmerk voor bronpatroon."@nl ;
+    rdfs:domain igov:PulsarResourceScope ;
+    rdfs:range xsd:string .
+
+igov:pulsarResourceLevel a owl:DatatypeProperty ;
+    rdfs:label "resource level"@en,
+        "bronniveau"@nl ;
+    rdfs:comment "Pulsar resource level."@en,
+        "Pulsar-kenmerk voor bronniveau."@nl ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+iid:pulsarAssignedRole a owl:ObjectProperty ;
+    rdfs:label "assigned role"@en,
+        "toegekende rol"@nl ;
+    rdfs:comment "Pulsar assigned role."@en,
+        "Pulsar-kenmerk voor toegekende rol."@nl ;
+    rdfs:domain iid:PulsarUserRole ;
+    rdfs:range iid:PulsarRole .
+
+iid:pulsarAssignedUser a owl:ObjectProperty ;
+    rdfs:label "assigned user"@en,
+        "betrokken gebruiker"@nl ;
+    rdfs:comment "Pulsar assigned user."@en,
+        "Pulsar-kenmerk voor betrokken gebruiker."@nl ;
+    rdfs:domain iid:PulsarUserRole ;
+    rdfs:range iid:PulsarUser .
+
+iid:pulsarHasRole a owl:ObjectProperty ;
+    rdfs:label "has role"@en,
+        "heeft rol"@nl ;
+    rdfs:comment "Pulsar has role."@en,
+        "Pulsar-kenmerk voor heeft rol."@nl ;
+    rdfs:domain iid:PulsarUser ;
+    rdfs:range iid:PulsarRole .
+
+imsg:PulsarAggregateTarget a owl:Class ;
+    rdfs:label "Pulsar aggregate target"@en,
+        "Pulsar aggregatiedoel"@nl ;
+    rdfs:comment "Key of a precomputed rollup."@en,
+        "Sleutel van een vooraf berekende aggregatie."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+imsg:PulsarBrokerStats a owl:Class ;
+    rdfs:label "Pulsar broker stats"@en,
+        "Pulsar brokermeting"@nl ;
+    rdfs:comment "Connection, traffic and memory counters reported for a broker."@en,
+        "Verbindingen, verkeer en geheugengebruik van een broker."@nl ;
+    rdfs:subClassOf imsg:PulsarObservation .
+
+imsg:PulsarSubscriptionStats a owl:Class ;
+    rdfs:label "Pulsar subscription stats"@en,
+        "Pulsar abonnementsmeting"@nl ;
+    rdfs:comment "Delivery rates, consumer count and backlog of a subscription."@en,
+        "Leveringssnelheid, aantal consumenten en achterstand van een abonnement."@nl ;
+    rdfs:subClassOf imsg:PulsarObservation .
+
+imsg:PulsarTopicStats a owl:Class ;
+    rdfs:label "Pulsar topic stats"@en,
+        "Pulsar topicmeting"@nl ;
+    rdfs:comment "Storage, rates and backlog observed for one topic."@en,
+        "Opslag, berichtsnelheden en achterstand van één topic."@nl ;
+    rdfs:subClassOf imsg:PulsarObservation .
+
+imsg:pulsarAggregationKey a owl:DatatypeProperty ;
+    rdfs:label "aggregation key"@en,
+        "aggregatiesleutel"@nl ;
+    rdfs:comment "Pulsar aggregation key."@en,
+        "Pulsar-kenmerk voor aggregatiesleutel."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:string .
+
+imsg:pulsarAggregationType a owl:DatatypeProperty ;
+    rdfs:label "aggregation type"@en,
+        "aggregatiesoort"@nl ;
+    rdfs:comment "Pulsar aggregation type."@en,
+        "Pulsar-kenmerk voor aggregatiesoort."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:string .
+
+imsg:pulsarAt a owl:DatatypeProperty ;
+    rdfs:label "at"@en,
+        "meettijd in microseconden sinds de Unix-epoch"@nl ;
+    rdfs:comment "Publication order in microseconds since the Unix epoch."@en,
+        "Pulsar-kenmerk voor meettijd in microseconden sinds de Unix-epoch."@nl ;
+    rdfs:domain imsg:PulsarBatch ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarBacklogSize a owl:DatatypeProperty ;
+    rdfs:label "backlog size"@en,
+        "achterstand in bytes"@nl ;
+    rdfs:comment "Pulsar backlog size."@en,
+        "Pulsar-kenmerk voor achterstand in bytes."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarBatch a owl:ObjectProperty ;
+    rdfs:label "batch"@en,
+        "meetgroep"@nl ;
+    rdfs:comment "Pulsar batch."@en,
+        "Pulsar-kenmerk voor meetgroep."@nl ;
+    rdfs:domain imsg:PulsarSeries ;
+    rdfs:range imsg:PulsarBatch .
+
+imsg:pulsarBrokerUrl a owl:DatatypeProperty ;
+    rdfs:label "broker url"@en,
+        "beheeradres van de broker"@nl ;
+    rdfs:comment "Pulsar broker url."@en,
+        "Pulsar-kenmerk voor beheeradres van de broker."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:string .
+
+imsg:pulsarCollectedAt a owl:DatatypeProperty ;
+    rdfs:label "collected at"@en,
+        "gemeten op"@nl ;
+    rdfs:comment "Pulsar collected at."@en,
+        "Pulsar-kenmerk voor gemeten op."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:dateTime .
+
+imsg:pulsarComputedAt a owl:DatatypeProperty ;
+    rdfs:label "computed at"@en,
+        "berekend op"@nl ;
+    rdfs:comment "Pulsar computed at."@en,
+        "Pulsar-kenmerk voor berekend op."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:dateTime .
+
+imsg:pulsarConnectionCount a owl:DatatypeProperty ;
+    rdfs:label "connection count"@en,
+        "aantal verbindingen"@nl ;
+    rdfs:comment "Pulsar connection count."@en,
+        "Pulsar-kenmerk voor aantal verbindingen."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarConsumerCount a owl:DatatypeProperty ;
+    rdfs:label "consumer count"@en,
+        "aantal consumenten"@nl ;
+    rdfs:comment "Pulsar consumer count."@en,
+        "Pulsar-kenmerk voor aantal consumenten."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarCount a owl:DatatypeProperty ;
+    rdfs:label "count"@en,
+        "aantal metingen"@nl ;
+    rdfs:comment "Pulsar count."@en,
+        "Pulsar-kenmerk voor aantal metingen."@nl ;
+    rdfs:domain imsg:PulsarBatch ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarCpuUsage a owl:DatatypeProperty ;
+    rdfs:label "cpu usage"@en,
+        "processorgebruik"@nl ;
+    rdfs:comment "Pulsar cpu usage."@en,
+        "Pulsar-kenmerk voor processorgebruik."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:double .
+
+imsg:pulsarCreatedAt a owl:DatatypeProperty ;
+    rdfs:label "created at"@en,
+        "aangemaakt op"@nl ;
+    rdfs:comment "Pulsar created at."@en,
+        "Pulsar-kenmerk voor aangemaakt op."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:dateTime .
+
+imsg:pulsarDirectMemoryUsage a owl:DatatypeProperty ;
+    rdfs:label "direct memory usage"@en,
+        "direct geheugengebruik"@nl ;
+    rdfs:comment "Pulsar direct memory usage."@en,
+        "Pulsar-kenmerk voor direct geheugengebruik."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:double .
+
+imsg:pulsarEncoding a owl:DatatypeProperty ;
+    rdfs:label "encoding"@en,
+        "opslagformaat"@nl ;
+    rdfs:comment "Pulsar encoding."@en,
+        "Pulsar-kenmerk voor opslagformaat."@nl ;
+    rdfs:domain imsg:PulsarBatch ;
+    rdfs:range xsd:string .
+
+imsg:pulsarForResource a owl:ObjectProperty ;
+    rdfs:label "for resource"@en,
+        "gemeten bron"@nl ;
+    rdfs:comment "Pulsar for resource."@en,
+        "Pulsar-kenmerk voor gemeten bron."@nl ;
+    rdfs:domain imsg:PulsarAggregation ;
+    rdfs:range imsg:PulsarResource .
+
+imsg:pulsarHasBroker a owl:ObjectProperty ;
+    rdfs:label "has broker"@en,
+        "heeft broker"@nl ;
+    rdfs:comment "Pulsar has broker."@en,
+        "Pulsar-kenmerk voor heeft broker."@nl ;
+    rdfs:domain imsg:PulsarCluster ;
+    rdfs:range imsg:PulsarBroker .
+
+imsg:pulsarHasCluster a owl:ObjectProperty ;
+    rdfs:label "has cluster"@en,
+        "heeft cluster"@nl ;
+    rdfs:comment "Pulsar has cluster."@en,
+        "Pulsar-kenmerk voor heeft cluster."@nl ;
+    rdfs:domain imsg:PulsarEnvironment ;
+    rdfs:range imsg:PulsarCluster .
+
+imsg:pulsarHasConsumer a owl:ObjectProperty ;
+    rdfs:label "has consumer"@en,
+        "heeft consument"@nl ;
+    rdfs:comment "Pulsar has consumer."@en,
+        "Pulsar-kenmerk voor heeft consument."@nl ;
+    rdfs:domain imsg:PulsarSubscription ;
+    rdfs:range imsg:PulsarConsumer .
+
+imsg:pulsarHasNamespace a owl:ObjectProperty ;
+    rdfs:label "has namespace"@en,
+        "heeft naamruimte"@nl ;
+    rdfs:comment "Pulsar has namespace."@en,
+        "Pulsar-kenmerk voor heeft naamruimte."@nl ;
+    rdfs:domain imsg:PulsarTenant ;
+    rdfs:range imsg:PulsarNamespace .
+
+imsg:pulsarHasProducer a owl:ObjectProperty ;
+    rdfs:label "has producer"@en,
+        "heeft producent"@nl ;
+    rdfs:comment "Pulsar has producer."@en,
+        "Pulsar-kenmerk voor heeft producent."@nl ;
+    rdfs:domain imsg:PulsarTopic ;
+    rdfs:range imsg:PulsarProducer .
+
+imsg:pulsarHasSample a owl:ObjectProperty ;
+    rdfs:label "has sample"@en,
+        "heeft meting"@nl ;
+    rdfs:comment "Pulsar has sample."@en,
+        "Pulsar-kenmerk voor heeft meting."@nl ;
+    rdfs:domain imsg:PulsarResource ;
+    rdfs:range imsg:PulsarObservation .
+
+imsg:pulsarHasSchema a owl:ObjectProperty ;
+    rdfs:label "has schema"@en,
+        "heeft schema"@nl ;
+    rdfs:comment "Pulsar has schema."@en,
+        "Pulsar-kenmerk voor heeft schema."@nl ;
+    rdfs:domain imsg:PulsarTopic ;
+    rdfs:range imsg:PulsarSchema .
+
+imsg:pulsarHasSubscription a owl:ObjectProperty ;
+    rdfs:label "has subscription"@en,
+        "heeft abonnement"@nl ;
+    rdfs:comment "Pulsar has subscription."@en,
+        "Pulsar-kenmerk voor heeft abonnement."@nl ;
+    rdfs:domain imsg:PulsarTopic ;
+    rdfs:range imsg:PulsarSubscription .
+
+imsg:pulsarHasTenant a owl:ObjectProperty ;
+    rdfs:label "has tenant"@en,
+        "staat tenant toe"@nl ;
+    rdfs:comment "The tenant lists this cluster as allowed. This does not imply a running workload."@en,
+        "Pulsar-kenmerk voor staat tenant toe."@nl ;
+    rdfs:domain imsg:PulsarCluster ;
+    rdfs:range imsg:PulsarTenant .
+
+imsg:pulsarHasTopic a owl:ObjectProperty ;
+    rdfs:label "has topic"@en,
+        "heeft topic"@nl ;
+    rdfs:comment "Pulsar has topic."@en,
+        "Pulsar-kenmerk voor heeft topic."@nl ;
+    rdfs:domain imsg:PulsarNamespace ;
+    rdfs:range imsg:PulsarTopic .
+
+imsg:pulsarHostsTopic a owl:ObjectProperty ;
+    rdfs:label "hosts topic"@en,
+        "beheert topic"@nl ;
+    rdfs:comment "Broker returned by the Pulsar topic lookup during this poll."@en,
+        "Pulsar-kenmerk voor beheert topic."@nl ;
+    rdfs:domain imsg:PulsarBroker ;
+    rdfs:range imsg:PulsarTopic .
+
+imsg:pulsarInEnvironment a owl:ObjectProperty ;
+    rdfs:label "in environment"@en,
+        "in omgeving"@nl ;
+    rdfs:comment "Pulsar in environment."@en,
+        "Pulsar-kenmerk voor in omgeving."@nl ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range imsg:PulsarEnvironment .
+
+imsg:pulsarMemoryUsage a owl:DatatypeProperty ;
+    rdfs:label "memory usage"@en,
+        "geheugengebruik"@nl ;
+    rdfs:comment "Pulsar memory usage."@en,
+        "Pulsar-kenmerk voor geheugengebruik."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:double .
+
+imsg:pulsarMsgBacklog a owl:DatatypeProperty ;
+    rdfs:label "msg backlog"@en,
+        "achterstand in berichten"@nl ;
+    rdfs:comment "Pulsar msg backlog."@en,
+        "Pulsar-kenmerk voor achterstand in berichten."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarMsgRateIn a owl:DatatypeProperty ;
+    rdfs:label "msg rate in"@en,
+        "inkomende berichten per seconde"@nl ;
+    rdfs:comment "Pulsar msg rate in."@en,
+        "Pulsar-kenmerk voor inkomende berichten per seconde."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:double .
+
+imsg:pulsarMsgRateOut a owl:DatatypeProperty ;
+    rdfs:label "msg rate out"@en,
+        "uitgaande berichten per seconde"@nl ;
+    rdfs:comment "Pulsar msg rate out."@en,
+        "Pulsar-kenmerk voor uitgaande berichten per seconde."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:double .
+
+imsg:pulsarMsgThroughputIn a owl:DatatypeProperty ;
+    rdfs:label "msg throughput in"@en,
+        "inkomende bytes per seconde"@nl ;
+    rdfs:comment "Pulsar msg throughput in."@en,
+        "Pulsar-kenmerk voor inkomende bytes per seconde."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:double .
+
+imsg:pulsarMsgThroughputOut a owl:DatatypeProperty ;
+    rdfs:label "msg throughput out"@en,
+        "uitgaande bytes per seconde"@nl ;
+    rdfs:comment "Pulsar msg throughput out."@en,
+        "Pulsar-kenmerk voor uitgaande bytes per seconde."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:double .
+
+imsg:pulsarName a owl:DatatypeProperty ;
+    rdfs:label "name"@en,
+        "naam"@nl ;
+    rdfs:comment "Pulsar name."@en,
+        "Pulsar-kenmerk voor naam."@nl ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range xsd:string .
+
+imsg:pulsarNamespace a owl:DatatypeProperty ;
+    rdfs:label "namespace"@en,
+        "naamruimte"@nl ;
+    rdfs:comment "Pulsar namespace."@en,
+        "Pulsar-kenmerk voor naamruimte."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:string .
+
+imsg:pulsarPartitionCount a owl:DatatypeProperty ;
+    rdfs:label "partition count"@en,
+        "aantal partities"@nl ;
+    rdfs:comment "Pulsar partition count."@en,
+        "Pulsar-kenmerk voor aantal partities."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarSchemaType a owl:DatatypeProperty ;
+    rdfs:label "schema type"@en,
+        "schematype"@nl ;
+    rdfs:comment "Pulsar schema type."@en,
+        "Pulsar-kenmerk voor schematype."@nl ;
+    rdfs:domain imsg:PulsarSchema ;
+    rdfs:range xsd:string .
+
+imsg:pulsarSchemaVersion a owl:DatatypeProperty ;
+    rdfs:label "schema version"@en,
+        "schemaversie"@nl ;
+    rdfs:comment "Pulsar schema version."@en,
+        "Pulsar-kenmerk voor schemaversie."@nl ;
+    rdfs:domain imsg:PulsarSchema ;
+    rdfs:range xsd:string .
+
+imsg:pulsarStorageSize a owl:DatatypeProperty ;
+    rdfs:label "storage size"@en,
+        "opslag in bytes"@nl ;
+    rdfs:comment "Pulsar storage size."@en,
+        "Pulsar-kenmerk voor opslag in bytes."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarSubscription a owl:DatatypeProperty ;
+    rdfs:label "subscription"@en,
+        "abonnement"@nl ;
+    rdfs:comment "Pulsar subscription."@en,
+        "Pulsar-kenmerk voor abonnement."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:string .
+
+imsg:pulsarTenant a owl:DatatypeProperty ;
+    rdfs:label "tenant"@en,
+        "tenant"@nl ;
+    rdfs:comment "Pulsar tenant."@en,
+        "Pulsar-kenmerk voor tenant."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:string .
+
+imsg:pulsarTopic a owl:DatatypeProperty ;
+    rdfs:label "topic"@en,
+        "topic"@nl ;
+    rdfs:comment "Pulsar topic."@en,
+        "Pulsar-kenmerk voor topic."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:string .
+
+imsg:pulsarTopicCount a owl:DatatypeProperty ;
+    rdfs:label "topic count"@en,
+        "aantal topics"@nl ;
+    rdfs:comment "Pulsar topic count."@en,
+        "Pulsar-kenmerk voor aantal topics."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarTotalBacklog a owl:DatatypeProperty ;
+    rdfs:label "total backlog"@en,
+        "totale achterstand"@nl ;
+    rdfs:comment "Pulsar total backlog."@en,
+        "Pulsar-kenmerk voor totale achterstand."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarTotalMsgRateIn a owl:DatatypeProperty ;
+    rdfs:label "total msg rate in"@en,
+        "totaal inkomende berichten per seconde"@nl ;
+    rdfs:comment "Pulsar total msg rate in."@en,
+        "Pulsar-kenmerk voor totaal inkomende berichten per seconde."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:double .
+
+imsg:pulsarTotalMsgRateOut a owl:DatatypeProperty ;
+    rdfs:label "total msg rate out"@en,
+        "totaal uitgaande berichten per seconde"@nl ;
+    rdfs:comment "Pulsar total msg rate out."@en,
+        "Pulsar-kenmerk voor totaal uitgaande berichten per seconde."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:double .
+
+imsg:pulsarTotalStorageSize a owl:DatatypeProperty ;
+    rdfs:label "total storage size"@en,
+        "totale opslag in bytes"@nl ;
+    rdfs:comment "Pulsar total storage size."@en,
+        "Pulsar-kenmerk voor totale opslag in bytes."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:integer .
+
+imsg:pulsarUpdatedAt a owl:DatatypeProperty ;
+    rdfs:label "updated at"@en,
+        "bijgewerkt op"@nl ;
+    rdfs:comment "Pulsar updated at."@en,
+        "Pulsar-kenmerk voor bijgewerkt op."@nl ;
+    rdfs:domain imsg:PulsarObservation ;
+    rdfs:range xsd:dateTime .
+
+<https://id.indentia.ai/ontology/module/_/apache-pulsar> a owl:Ontology ;
+    owl:versionIRI <https://id.indentia.ai/ontology/module/_/apache-pulsar/1.0.0> ;
+    owl:versionInfo "1.0.0" ;
+    ionto:artefactKind "owl" ;
+    ionto:layer "L2" ;
+    ionto:moduleId "apache-pulsar" ;
+    ionto:moduleVersion "1.0.0" .
+
+igov:PulsarPermissionDefinition a owl:Class ;
+    rdfs:label "Pulsar permission definition"@en,
+        "Pulsar rechtdefinitie"@nl ;
+    rdfs:comment "Reusable combination of an action and a resource level."@en,
+        "Herbruikbare combinatie van actie en bronniveau."@nl .
+
+igov:PulsarRolePermission a owl:Class ;
+    rdfs:label "Pulsar role permission"@en,
+        "Pulsar rolrecht"@nl ;
+    rdfs:comment "Grant linking a role to a definition and a scope."@en,
+        "Toekenning die een rol, rechtdefinitie en bereik verbindt."@nl ;
+    rdfs:subClassOf igov:PulsarPermission .
+
+imsg:PulsarAggregation a owl:Class ;
+    rdfs:label "Pulsar aggregation"@en,
+        "Pulsar aggregatie"@nl ;
+    rdfs:comment "Totals for one tenant or namespace at a point in time."@en,
+        "Totalen voor één tenant of naamruimte op een tijdstip."@nl ;
+    rdfs:subClassOf imsg:PulsarObservation .
+
+imsg:PulsarConsumer a owl:Class ;
+    rdfs:label "Pulsar consumer"@en,
+        "Pulsar consument"@nl ;
+    rdfs:comment "Client observed reading from a subscription."@en,
+        "Client die via een abonnement berichten leest."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+imsg:PulsarProducer a owl:Class ;
+    rdfs:label "Pulsar producer"@en,
+        "Pulsar producent"@nl ;
+    rdfs:comment "Publishing client observed on a topic."@en,
+        "Client die berichten op een topic publiceert."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+imsg:PulsarSeries a owl:Class ;
+    rdfs:label "Pulsar series"@en,
+        "Pulsar meetreeks"@nl ;
+    rdfs:comment "History of one kind of observation in one environment."@en,
+        "Reeks van één soort meting binnen één omgeving."@nl .
+
+igov:PulsarResourceScope a owl:Class ;
+    rdfs:label "Pulsar resource scope"@en,
+        "Pulsar bereik"@nl ;
+    rdfs:comment "Target level and optional pattern of a grant."@en,
+        "Niveau en eventueel patroon waarop een recht van toepassing is."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+iid:PulsarUser a owl:Class ;
+    rdfs:label "Pulsar user"@en,
+        "Pulsar gebruiker"@nl ;
+    rdfs:comment "Pseudonymous reference to a console user."@en,
+        "Pseudonieme verwijzing naar een consolegebruiker."@nl .
+
+iid:PulsarUserRole a owl:Class ;
+    rdfs:label "Pulsar user role"@en,
+        "Pulsar roltoekenning"@nl ;
+    rdfs:comment "Explicit assignment of a role to a user."@en,
+        "Expliciete toekenning van een rol aan een gebruiker."@nl .
+
+imsg:PulsarBroker a owl:Class ;
+    rdfs:label "Pulsar broker"@en,
+        "Pulsar broker"@nl ;
+    rdfs:comment "Pulsar server identified by its administration endpoint."@en,
+        "Pulsar-server geïdentificeerd door zijn beheeradres."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+imsg:PulsarEnvironment a owl:Class ;
+    rdfs:label "Pulsar environment"@en,
+        "Pulsar omgeving"@nl ;
+    rdfs:comment "Connection to a Pulsar deployment managed by the console."@en,
+        "Verbinding met een Pulsar-installatie die de console beheert."@nl .
+
+imsg:PulsarNamespace a owl:Class ;
+    rdfs:label "Pulsar namespace"@en,
+        "Pulsar naamruimte"@nl ;
+    rdfs:comment "Grouping of topics within one Pulsar tenant."@en,
+        "Groep topics binnen één Pulsar-tenant."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+imsg:PulsarSubscription a owl:Class ;
+    rdfs:label "Pulsar subscription"@en,
+        "Pulsar abonnement"@nl ;
+    rdfs:comment "Named delivery cursor on a topic."@en,
+        "Benoemde leespositie op een topic."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+imsg:PulsarTenant a owl:Class ;
+    rdfs:label "Pulsar tenant"@en,
+        "Pulsar tenant"@nl ;
+    rdfs:comment "Administrative subdivision of Pulsar, independent of the installation tenant."@en,
+        "Beheereenheid binnen Pulsar die losstaat van de installatietenant."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+igov:PulsarPermission a owl:Class ;
+    rdfs:label "Pulsar permission"@en,
+        "Pulsar recht"@nl ;
+    rdfs:comment "Explicit action granted within a resource scope."@en,
+        "Expliciet toegekende actie binnen een bepaald bereik."@nl .
+
+iid:PulsarRole a owl:Class ;
+    rdfs:label "Pulsar role"@en,
+        "Pulsar rol"@nl ;
+    rdfs:comment "Named group of permissions in one environment."@en,
+        "Benoemde groep rechten binnen één omgeving."@nl .
+
+imsg:PulsarCluster a owl:Class ;
+    rdfs:label "Pulsar cluster"@en,
+        "Pulsar cluster"@nl ;
+    rdfs:comment "Named group of brokers in a Pulsar deployment."@en,
+        "Benoemde groep brokers binnen een Pulsar-installatie."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+imsg:PulsarSchema a owl:Class ;
+    rdfs:label "Pulsar schema"@en,
+        "Pulsar schema"@nl ;
+    rdfs:comment "Reported data format and optional version of a topic."@en,
+        "Gerapporteerd gegevensformaat en optionele versie van een topic."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+imsg:PulsarBatch a owl:Class ;
+    rdfs:label "Pulsar batch"@en,
+        "Pulsar meetgroep"@nl ;
+    rdfs:comment "Published set of observations from one polling cycle."@en,
+        "Gepubliceerde groep waarnemingen uit één meetronde."@nl .
+
+imsg:PulsarTopic a owl:Class ;
+    rdfs:label "Pulsar topic"@en,
+        "Pulsar topic"@nl ;
+    rdfs:comment "Named message stream within a namespace."@en,
+        "Benoemde berichtenstroom in een naamruimte."@nl ;
+    rdfs:subClassOf imsg:PulsarResource .
+
+imsg:PulsarResource a owl:Class ;
+    rdfs:label "Pulsar resource"@en,
+        "Pulsar bron"@nl ;
+    rdfs:comment "Identifiable object described by the Pulsar model."@en,
+        "Identificeerbaar object in het Pulsar-model."@nl .
+
+imsg:PulsarObservation a owl:Class ;
+    rdfs:label "Pulsar observation"@en,
+        "Pulsar waarneming"@nl ;
+    rdfs:comment "Time-stamped measurement within one environment."@en,
+        "Meting met tijdstip binnen één omgeving."@nl .

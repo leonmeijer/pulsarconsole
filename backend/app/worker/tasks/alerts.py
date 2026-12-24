@@ -1,13 +1,10 @@
 """Alert checking tasks for generating notifications."""
 
-import asyncio
-from celery import shared_task
-
 from app.core.database import worker_session_factory
 from app.core.logging import get_logger
+from app.models.notification import NotificationSeverity, NotificationType
 from app.services.environment import EnvironmentService
 from app.services.notification import NotificationService
-from app.models.notification import NotificationType, NotificationSeverity
 
 logger = get_logger(__name__)
 
@@ -16,6 +13,7 @@ async def _check_consumer_disconnects() -> int:
     """Check for subscriptions with no consumers."""
     count = 0
     async with worker_session_factory() as session:
+        pulsar = None
         try:
             env_service = EnvironmentService(session)
             pulsar = await env_service.get_pulsar_client()
@@ -61,7 +59,7 @@ async def _check_consumer_disconnects() -> int:
                                                 severity=severity,
                                                 title=f"No consumers on {sub_name}",
                                                 message=f"Subscription '{sub_name}' on topic '{topic_short}' "
-                                                        f"has no active consumers. Backlog: {backlog:,} messages.",
+                                                f"has no active consumers. Backlog: {backlog:,} messages.",
                                                 resource_type="subscription",
                                                 resource_id=f"{topic_full}/{sub_name}",
                                                 extra_data={
@@ -74,20 +72,32 @@ async def _check_consumer_disconnects() -> int:
                                                 count += 1
 
                                 except Exception as e:
-                                    logger.debug("Failed to check topic stats", topic=topic_full, error=str(e))
+                                    logger.debug(
+                                        "Failed to check topic stats",
+                                        topic=topic_full,
+                                        error=str(e),
+                                    )
 
                         except Exception as e:
-                            logger.debug("Failed to get topics", tenant=tenant, namespace=ns_name, error=str(e))
+                            logger.debug(
+                                "Failed to get topics",
+                                tenant=tenant,
+                                namespace=ns_name,
+                                error=str(e),
+                            )
 
                 except Exception as e:
                     logger.debug("Failed to get namespaces", tenant=tenant, error=str(e))
 
             await session.commit()
-            await pulsar.close()
 
         except Exception as e:
             logger.error("Failed to check consumer disconnects", error=str(e))
             await session.rollback()
+            raise
+        finally:
+            if pulsar is not None:
+                await pulsar.close()
 
     return count
 
@@ -96,6 +106,7 @@ async def _check_broker_health() -> int:
     """Check broker health status."""
     count = 0
     async with worker_session_factory() as session:
+        pulsar = None
         try:
             env_service = EnvironmentService(session)
             pulsar = await env_service.get_pulsar_client()
@@ -122,7 +133,7 @@ async def _check_broker_health() -> int:
                         type=NotificationType.BROKER_HEALTH,
                         severity=NotificationSeverity.CRITICAL,
                         title=f"Cluster unreachable: {cluster_name}",
-                        message=f"Cluster '{cluster_name}' is not responding: {str(e)}",
+                        message=f"Cluster '{cluster_name}' is not responding: {e!s}",
                         resource_type="broker",
                         resource_id=cluster_name,
                         extra_data={"cluster": cluster_name, "error": str(e)},
@@ -131,11 +142,14 @@ async def _check_broker_health() -> int:
                         count += 1
 
             await session.commit()
-            await pulsar.close()
 
         except Exception as e:
             logger.error("Failed to check broker health", error=str(e))
             await session.rollback()
+            raise
+        finally:
+            if pulsar is not None:
+                await pulsar.close()
 
     return count
 
@@ -144,6 +158,7 @@ async def _check_storage_warnings() -> int:
     """Check for topics with high storage usage."""
     count = 0
     async with worker_session_factory() as session:
+        pulsar = None
         try:
             env_service = EnvironmentService(session)
             pulsar = await env_service.get_pulsar_client()
@@ -193,73 +208,44 @@ async def _check_storage_warnings() -> int:
                                         count += 1
 
                                 except Exception as e:
-                                    logger.debug("Failed to get topic stats", topic=topic_full, error=str(e))
+                                    logger.debug(
+                                        "Failed to get topic stats", topic=topic_full, error=str(e)
+                                    )
 
                         except Exception as e:
-                            logger.debug("Failed to get topics", tenant=tenant, namespace=ns_name, error=str(e))
+                            logger.debug(
+                                "Failed to get topics",
+                                tenant=tenant,
+                                namespace=ns_name,
+                                error=str(e),
+                            )
 
                 except Exception as e:
                     logger.debug("Failed to get namespaces", tenant=tenant, error=str(e))
 
             await session.commit()
-            await pulsar.close()
 
         except Exception as e:
             logger.error("Failed to check storage warnings", error=str(e))
             await session.rollback()
+            raise
+        finally:
+            if pulsar is not None:
+                await pulsar.close()
 
     return count
 
 
-@shared_task(name="check_alerts")
-def check_alerts() -> dict:
-    """Run all alert checks."""
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-
-    try:
-        consumer_count = loop.run_until_complete(_check_consumer_disconnects())
-        broker_count = loop.run_until_complete(_check_broker_health())
-        storage_count = loop.run_until_complete(_check_storage_warnings())
-
-        total = consumer_count + broker_count + storage_count
-
-        logger.info(
-            "Alert check completed",
-            consumer_disconnects=consumer_count,
-            broker_health=broker_count,
-            storage_warnings=storage_count,
-            total=total,
-        )
-
-        return {
-            "consumer_disconnects": consumer_count,
-            "broker_health": broker_count,
-            "storage_warnings": storage_count,
-            "total": total,
-        }
-
-    finally:
-        loop.close()
+async def check_alerts() -> int:
+    return (
+        await _check_consumer_disconnects()
+        + await _check_broker_health()
+        + await _check_storage_warnings()
+    )
 
 
-@shared_task(name="cleanup_old_notifications")
-def cleanup_old_notifications(days: int = 30) -> int:
-    """Clean up old notifications."""
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-
-    try:
-        async def _cleanup():
-            async with worker_session_factory() as session:
-                notification_service = NotificationService(session)
-                count = await notification_service.cleanup_old_notifications(days)
-                await session.commit()
-                return count
-
-        count = loop.run_until_complete(_cleanup())
-        logger.info("Cleaned up old notifications", count=count, days=days)
+async def cleanup_old_notifications(days: int = 30) -> int:
+    async with worker_session_factory() as session:
+        count = await NotificationService(session).cleanup_old_notifications(days)
+        await session.commit()
         return count
-
-    finally:
-        loop.close()

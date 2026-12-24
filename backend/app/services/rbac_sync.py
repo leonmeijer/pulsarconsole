@@ -6,20 +6,21 @@ This service handles bidirectional synchronization between Console RBAC
 """
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.database import GraphSession
 from app.core.logging import get_logger
 from app.models.environment import Environment, RBACSyncMode
-from app.models.permission import PermissionAction, ResourceLevel
-from app.services.pulsar_auth import PulsarAuthService
+from app.models.permission import Permission, PermissionAction, ResourceLevel
+from app.models.role import Role
+from app.models.role_permission import RolePermission
+from app.services.pulsar_auth import NAMESPACE_ACTIONS, PulsarAuthService
 
 logger = get_logger(__name__)
 
 
-class SyncDirection(str, Enum):
+class SyncDirection(StrEnum):
     """Direction of RBAC synchronization."""
 
     CONSOLE_TO_PULSAR = "console_to_pulsar"
@@ -79,7 +80,7 @@ class RbacSyncService:
 
     def __init__(
         self,
-        session: AsyncSession,
+        session: GraphSession,
         pulsar_auth: PulsarAuthService,
         environment: Environment,
     ) -> None:
@@ -98,116 +99,65 @@ class RbacSyncService:
     # Console RBAC Operations
     # -------------------------------------------------------------------------
 
-    async def get_console_permissions(
-        self,
-        tenant: str,
-        namespace: str,
-    ) -> dict[str, list[str]]:
-        """Get permissions from Console RBAC for a namespace.
+    def _namespace_grants(self, role: Role, path: str) -> dict[str, RolePermission]:
+        """Only explicit broker grants are synced. Wildcards and Console roles stay local."""
+        grants: dict[str, RolePermission] = {}
+        for link in self.session.find(RolePermission, role_id=role.id, resource_pattern=path):
+            permission = self.session.get(Permission, link.permission_id)
+            if (
+                permission
+                and permission.resource_level == ResourceLevel.namespace
+                and permission.action.value in NAMESPACE_ACTIONS
+            ):
+                grants[permission.action.value] = link
+        return grants
 
-        Returns:
-            Dict mapping role names to their permissions
-        """
-        from app.repositories.role import RoleRepository
-        from app.repositories.permission import PermissionRepository
-
-        role_repo = RoleRepository(self.session)
-        perm_repo = PermissionRepository(self.session)
-
-        # Get all roles for this environment
-        roles = await role_repo.get_by_environment(self.environment.id)
-
-        permissions: dict[str, list[str]] = {}
-
-        for role in roles:
-            # Get permissions for this role on this namespace
-            role_perms = await perm_repo.get_by_role_and_resource(
-                role_id=role.id,
-                resource_level=ResourceLevel.NAMESPACE,
-                resource_path=f"{tenant}/{namespace}",
-            )
-
-            if role_perms:
-                actions = [p.action.value for p in role_perms]
-                if actions:
-                    permissions[role.name] = actions
-
-        return permissions
+    async def get_console_permissions(self, tenant: str, namespace: str) -> dict[str, list[str]]:
+        result = {}
+        for role in self.session.find(Role, environment_id=self.environment.id):
+            actions = self._namespace_grants(role, f"{tenant}/{namespace}")
+            if actions:
+                result[role.name] = sorted(actions)
+        return result
 
     async def set_console_permission(
-        self,
-        tenant: str,
-        namespace: str,
-        role_name: str,
-        actions: list[str],
+        self, tenant: str, namespace: str, role_name: str, actions: list[str]
     ) -> None:
-        """Set permissions in Console RBAC for a role on a namespace.
-
-        Creates the role if it doesn't exist.
-        """
-        from app.repositories.role import RoleRepository
-        from app.repositories.permission import PermissionRepository
-
-        role_repo = RoleRepository(self.session)
-        perm_repo = PermissionRepository(self.session)
-
-        # Get or create role
-        role = await role_repo.get_by_name_and_environment(
-            role_name, self.environment.id
-        )
+        requested = set(actions)
+        if requested - NAMESPACE_ACTIONS:
+            raise ValueError("Unsupported Pulsar namespace action")
+        if not tenant or not namespace or any(c in tenant + namespace for c in "/*?[]"):
+            raise ValueError("Expected an exact tenant and namespace")
+        role = self.session.first(Role, environment_id=self.environment.id, name=role_name)
         if not role:
-            role = await role_repo.create(
+            if not requested:
+                return
+            role = Role(
                 name=role_name,
                 environment_id=self.environment.id,
-                description=f"Auto-created from Pulsar sync",
+                description="Auto-created from Pulsar sync",
+            )
+            self.session.add(role)
+
+        path = f"{tenant}/{namespace}"
+        grants = self._namespace_grants(role, path)
+        for action in grants.keys() - requested:
+            await self.session.delete(grants[action])
+        for action in requested - grants.keys():
+            permission = self.session.first(
+                Permission, action=PermissionAction(action), resource_level=ResourceLevel.namespace
+            )
+            if not permission:
+                permission = Permission(
+                    action=PermissionAction(action), resource_level=ResourceLevel.namespace
+                )
+                self.session.add(permission)
+            self.session.add(
+                RolePermission(role_id=role.id, permission_id=permission.id, resource_pattern=path)
             )
 
-        # Clear existing permissions for this resource
-        await perm_repo.delete_by_role_and_resource(
-            role_id=role.id,
-            resource_level=ResourceLevel.NAMESPACE,
-            resource_path=f"{tenant}/{namespace}",
-        )
-
-        # Add new permissions
-        for action_str in actions:
-            try:
-                action = PermissionAction(action_str)
-                await perm_repo.create(
-                    role_id=role.id,
-                    action=action,
-                    resource_level=ResourceLevel.NAMESPACE,
-                    resource_path=f"{tenant}/{namespace}",
-                )
-            except ValueError:
-                logger.warning(
-                    "Skipping unknown action during sync",
-                    action=action_str,
-                    role=role_name,
-                )
-
-    async def remove_console_permission(
-        self,
-        tenant: str,
-        namespace: str,
-        role_name: str,
-    ) -> None:
-        """Remove all permissions for a role on a namespace in Console."""
-        from app.repositories.role import RoleRepository
-        from app.repositories.permission import PermissionRepository
-
-        role_repo = RoleRepository(self.session)
-        perm_repo = PermissionRepository(self.session)
-
-        role = await role_repo.get_by_name_and_environment(
-            role_name, self.environment.id
-        )
-        if role:
-            await perm_repo.delete_by_role_and_resource(
-                role_id=role.id,
-                resource_level=ResourceLevel.NAMESPACE,
-                resource_path=f"{tenant}/{namespace}",
-            )
+    async def remove_console_permission(self, tenant: str, namespace: str, role_name: str) -> None:
+        await self.set_console_permission(tenant, namespace, role_name, [])
 
     # -------------------------------------------------------------------------
     # Diff & Preview
@@ -322,9 +272,7 @@ class RbacSyncService:
                         source="pulsar",
                     )
                 )
-                warnings.append(
-                    f"Role '{role}' exists only in Pulsar and will be removed"
-                )
+                warnings.append(f"Role '{role}' exists only in Pulsar and will be removed")
 
             # Update permissions that differ
             for role, perms in diff["different"].items():
@@ -365,9 +313,7 @@ class RbacSyncService:
                         source="console",
                     )
                 )
-                warnings.append(
-                    f"Role '{role}' exists only in Console and will be removed"
-                )
+                warnings.append(f"Role '{role}' exists only in Console and will be removed")
 
             # Update permissions that differ
             for role, perms in diff["different"].items():
@@ -425,9 +371,9 @@ class RbacSyncService:
                 success=True,
                 changes_applied=0,
                 changes_failed=0,
-                details=[
-                    f"Dry run: {len(preview.changes)} changes would be made"
-                ] if dry_run else ["No changes needed"],
+                details=[f"Dry run: {len(preview.changes)} changes would be made"]
+                if dry_run
+                else ["No changes needed"],
             )
 
         # Apply changes
@@ -444,9 +390,7 @@ class RbacSyncService:
                     await self._apply_to_console(change, tenant, namespace)
 
                 applied += 1
-                details.append(
-                    f"{change.action.capitalize()} {change.role}: {change.permissions}"
-                )
+                details.append(f"{change.action.capitalize()} {change.role}: {change.permissions}")
             except Exception as e:
                 failed += 1
                 errors.append(f"Failed to {change.action} {change.role}: {e}")

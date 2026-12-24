@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# Stage a trusted v1 backup. No Docker socket or PostgreSQL credentials reach the wizard.
+set -euo pipefail
+umask 077
+fail() { echo "$*" >&2; exit 1; }
+usage() {
+    echo 'Usage: migration/console-migrate analyze|import|serve (--compose PROJECT | --volume NAME | --external | --dump ARCHIVE) --namespace NEW [--confirm-offline]'
+    echo 'External uses PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD and PGSSL*. See docs/data-migration.md.'
+}
+mode=${1:-}
+case "$mode" in
+    --help|-h) usage; exit 0 ;;
+    analyze|import|serve) shift ;;
+    *) usage >&2; exit 2 ;;
+esac
+kind="" value="" namespace="" confirmed=no
+while (( $# )); do
+    case "$1" in
+        --compose|--volume|--external|--dump)
+            [[ -z $kind ]] || fail 'Select exactly one source.'
+            kind=${1#--}
+            if [[ $kind != external ]]; then value=${2:?missing source}; shift; fi ;;
+        --namespace) namespace=${2:?missing namespace}; shift ;;
+        --confirm-offline) confirmed=yes ;;
+        *) usage >&2; exit 2 ;;
+    esac
+    shift
+done
+[[ -n $kind && $namespace =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && ${#namespace} -le 64 ]] || fail 'Specify a source and a new lowercase namespace.'
+[[ $namespace != "${INDENTIADB_NAMESPACE:-pulsar-console}" ]] || fail 'The target must differ from the current namespace.'
+[[ $mode != import || $confirmed == yes ]] || fail 'Stop v1 writers and drain deliveries before --confirm-offline.'
+: "${INDENTIADB_URL:?Set INDENTIADB_URL to the CE address reachable from the migration container}"
+image=${MIGRATOR_IMAGE:-pulsarconsole-migrate:local}
+pg19=${PG19_IMAGE:-postgres:19-alpine}
+port=${MIGRATION_PORT:-8791}
+[[ $port =~ ^[0-9]{1,5}$ && $port -gt 0 && $port -le 65535 ]] || fail 'Invalid wizard port.'
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/pc-upgrade.XXXXXXXX")
+temp_pg="" copy="" scratch=""
+cleanup() {
+    if [[ -s $tmp/runner.id ]]; then docker rm -fv "$(cat "$tmp/runner.id")" >/dev/null 2>&1 || true; fi
+    for id in "$temp_pg" "$copy"; do
+        if [[ -n $id ]]; then docker rm -fv "$id" >/dev/null 2>&1 || true; fi
+    done
+    if [[ -n $scratch ]]; then docker volume rm "$scratch" >/dev/null 2>&1 || true; fi
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+wait_pg() {
+    for _ in {1..90}; do
+        if docker exec "$1" pg_isready -qh 127.0.0.1 -U pulsar -d pulsar_console; then return; fi
+        sleep 1
+    done
+    fail 'Temporary PostgreSQL did not start.'
+}
+echo 'Preparing a private v1 snapshot…' >&2
+tables=$(docker run --rm --network none "$image" tables)
+dump_args=(-Fc --data-only --no-owner --no-acl --no-password --lock-wait-timeout=15s -t public.alembic_version)
+while read -r table; do dump_args+=(-t "public.$table"); done <<<"$tables"
+case "$kind" in
+    compose|volume)
+        [[ $value =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || fail 'Invalid volume or project.'
+        volume=$value
+        if [[ $kind == compose ]]; then
+            found=()
+            while read -r vol; do
+                if [[ $vol == "${value}_postgres_data" || $vol == "${value}_postgres_data_pg19" ]]; then found+=("$vol"); fi
+            done < <(docker volume ls -q)
+            [[ ${#found[@]} == 1 ]] || fail 'No unique PostgreSQL volume found. Select the original explicitly with --volume.'
+            volume=${found[0]}
+        fi
+        docker volume inspect "$volume" >/dev/null || fail 'Source volume not found.'
+        check_offline() {
+            local running
+            running=$(docker ps -q --filter "volume=$volume")
+            [[ -z $running ]] || fail 'Stop containers using this volume first.'
+        }
+        check_offline
+        scratch=$(docker volume create)
+        major=$(docker run --rm --network none -v "$volume:/source:ro" -v "$scratch:/copy" --entrypoint sh "$pg19" -ec '
+            for d in /source /source/19/docker; do
+                if [ -f "$d/PG_VERSION" ]; then
+                    [ ! -e "$d/postmaster.pid" ] && [ -z "$(ls -A "$d/pg_tblspc")" ] || exit 1
+                    cp -a /source/. /copy/
+                    cat "$d/PG_VERSION"
+                    exit
+                fi
+            done
+            exit 1') || fail 'Expected a clean, dedicated v1 volume with no external tablespaces.'
+        check_offline
+        case "$major" in
+            16) mount=/var/lib/postgresql/data; old=${PG16_IMAGE:-postgres:16-alpine} ;;
+            19) mount=/var/lib/postgresql; old=$pg19 ;;
+            *) fail 'Use --external or --dump for custom PostgreSQL installations.' ;;
+        esac
+        copy=$(docker run -d --network none -v "$scratch:$mount" "$old")
+        wait_pg "$copy"
+        docker exec -u postgres "$copy" pg_dump -U pulsar -d pulsar_console "${dump_args[@]}" >"$tmp/source.dump"
+        docker rm -fv "$copy" >/dev/null
+        copy= ;;
+    external)
+        : "${PGHOST:?Set PGHOST}" "${PGDATABASE:?Set PGDATABASE}" "${PGUSER:?Set PGUSER}"
+        [[ $PGDATABASE != *"="* && $PGDATABASE != *"://"* ]] || fail 'PGDATABASE must be a database name.'
+        ssl=(-e "PGSSLMODE=${PGSSLMODE:-verify-full}")
+        if [[ -n ${PGSSLROOTCERT:-} ]]; then
+            ssl+=(--mount "type=bind,src=$PGSSLROOTCERT,dst=/ca.crt,readonly" -e PGSSLROOTCERT=/ca.crt)
+        fi
+        docker run --rm --network "${PG_SOURCE_NETWORK:-bridge}" \
+            --add-host host.docker.internal:host-gateway \
+            -e PGHOST -e PGUSER -e PGDATABASE -e PGPASSWORD -e PGPORT \
+            -e PGCONNECT_TIMEOUT=15 -e PGOPTIONS=-cdefault_transaction_read_only=on \
+            "${ssl[@]}" \
+            --entrypoint pg_dump "$pg19" "${dump_args[@]}" >"$tmp/source.dump" ;;
+    dump)
+        [[ -s $value && -f $value ]] || fail 'Expected a trusted pg_dump custom-format file.'
+        cat <"$value" >"$tmp/source.dump" ;;
+esac
+# Restore only table data into a known v1 schema. Ignore archive DDL, roles and unrelated tables.
+temp_pg=$(docker run -d --network none -e POSTGRES_USER=pulsar -e POSTGRES_DB=pulsar_console \
+    -e POSTGRES_HOST_AUTH_METHOD=trust "$pg19")
+wait_pg "$temp_pg"
+sql() { docker exec -i -u postgres "$temp_pg" psql -XqAt -v ON_ERROR_STOP=1 -U pulsar -d pulsar_console "$@"; }
+restore() {
+    docker exec -u postgres "$temp_pg" pg_restore --no-owner --no-acl --no-tablespaces \
+        -U pulsar -d pulsar_console --schema=public --data-only --single-transaction "$@" /tmp/source.dump \
+        2>/dev/null || fail 'Table restore failed. Check the v1 backup, schema and column types.'
+}
+upgrade() {
+    docker run --rm --network "container:$temp_pg" \
+        -e DATABASE_URL=postgresql+asyncpg://pulsar@127.0.0.1:5432/pulsar_console \
+        --entrypoint alembic "$image" upgrade "$1" 2>/dev/null || fail 'Could not stage the known v1 schema.'
+}
+docker exec -i -u postgres "$temp_pg" sh -ec 'umask 077; cat >/tmp/source.dump' <"$tmp/source.dump"
+docker exec -u postgres "$temp_pg" pg_restore -l /tmp/source.dump >"$tmp/list"
+sql -c 'CREATE TABLE public.alembic_version (version_num varchar(32) PRIMARY KEY)'
+restore -t alembic_version
+revision=$(sql -c 'SELECT version_num FROM public.alembic_version')
+case "$revision" in
+    001|002|003|bec3b9a65fc5|004|005|006_user_theme_preferences|007_oidc_group_mappings|008_notification_channels) ;;
+    *) fail 'Unknown, missing or ambiguous v1 Alembic revision.' ;;
+esac
+sql -c 'DROP TABLE public.alembic_version'
+echo "Rebuilding revision $revision in isolated PostgreSQL…" >&2
+upgrade "$revision"
+expected=$(sql -c "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> 'alembic_version'")
+restore_args=()
+while read -r table; do
+    if grep -Fq " TABLE DATA public $table " "$tmp/list" && ! grep -Fxq "$table" <<<"$expected"; then
+        fail "Backup contains $table, which does not match the recorded v1 revision."
+    fi
+done <<<"$tables"
+while read -r table; do
+    grep -Fq " TABLE DATA public $table " "$tmp/list" || fail "Backup lacks required table data for $table"
+    restore_args+=(-t "$table")
+done <<<"$expected"
+restore --disable-triggers "${restore_args[@]}"
+if [[ $revision != 008_notification_channels ]]; then upgrade head; fi
+docker run --rm --network none "$image" sql | sql >"$tmp/snapshot"
+docker rm -fv "$temp_pg" >/dev/null
+temp_pg=
+rm -f "$tmp/source.dump"
+opts=(--add-host host.docker.internal:host-gateway)
+args=("$mode" --source "$kind" --revision "$revision" --namespace "$namespace")
+if [[ $confirmed == yes ]]; then args+=(--confirm-offline); fi
+if [[ $mode == serve ]]; then
+    echo "Open http://127.0.0.1:$port and stop with Ctrl+C." >&2
+    opts+=(-p "127.0.0.1:$port:8791" -e "MIGRATION_PORT=$port")
+fi
+docker run --rm --cidfile "$tmp/runner.id" --user "$(id -u):$(id -g)" --network "${CE_NETWORK:-bridge}" \
+    "${opts[@]}" \
+    --mount "type=bind,src=$tmp/snapshot,dst=/input/snapshot,readonly" \
+    -e INDENTIADB_URL -e INDENTIADB_TOKEN -e INDENTIADB_NAMESPACE -e INDENTIA_TENANT_SLUG \
+    -e IRI_BASE -e ENCRYPTION_KEY "$image" "${args[@]}"

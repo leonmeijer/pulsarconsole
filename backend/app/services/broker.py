@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.core.exceptions import NotFoundError
 from app.core.logging import get_logger
@@ -18,14 +18,14 @@ class BrokerService:
 
     def __init__(
         self,
-        session: AsyncSession,
+        session: GraphSession,
         pulsar_client: PulsarAdminService,
         cache: CacheService,
     ) -> None:
         self.session = session
         self.pulsar = pulsar_client
         self.cache = cache
-        self.stats_repo = BrokerStatsRepository(session)
+        self.stats_repo = BrokerStatsRepository(session, pulsar_client.environment_id)
 
     async def get_brokers(self, use_cache: bool = True) -> list[dict[str, Any]]:
         """Get all active brokers in the cluster.

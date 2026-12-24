@@ -7,6 +7,7 @@ from app.api.v1 import (
     auth,
     brokers,
     environment,
+    knowledge_graph,
     messages,
     namespaces,
     notification_channels,
@@ -18,6 +19,7 @@ from app.api.v1 import (
     tenants,
     tokens,
     topics,
+    workspace,
     ws,
 )
 
@@ -29,6 +31,7 @@ router.include_router(auth.router)  # Auth endpoints first
 router.include_router(tokens.router)  # Token management
 router.include_router(rbac.router)  # RBAC endpoints
 router.include_router(environment.router)
+router.include_router(knowledge_graph.router)
 router.include_router(tenants.router)
 router.include_router(namespaces.router)
 router.include_router(topics.router)
@@ -40,3 +43,4 @@ router.include_router(notifications.router)
 router.include_router(notification_channels.router)
 router.include_router(pulsar_auth.router)
 router.include_router(search.router)
+router.include_router(workspace.router)

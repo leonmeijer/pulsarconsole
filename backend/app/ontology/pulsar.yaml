@@ -1,0 +1,821 @@
+id: https://id.indentia.ai/ontology/module/_/apache-pulsar
+name: apache_pulsar
+version: 1.0.0
+annotations:
+  moduleId: apache-pulsar
+  layer: L2
+  versionIRI: https://id.indentia.ai/ontology/module/_/apache-pulsar/1.0.0
+prefixes:
+  linkml: https://w3id.org/linkml/
+  imsg: https://id.indentia.ai/messaging/
+  iid: https://id.indentia.ai/identity/
+  igov: https://id.indentia.ai/governance/
+default_prefix: imsg
+imports:
+- linkml:types
+classes:
+  AggregateTarget:
+    class_uri: imsg:PulsarAggregateTarget
+    title: Pulsar aggregate target
+    description: Key of a precomputed rollup.
+    annotations:
+      label_nl: Pulsar aggregatiedoel
+      comment_nl: Sleutel van een vooraf berekende aggregatie.
+    is_a: Resource
+  Aggregation:
+    class_uri: imsg:PulsarAggregation
+    title: Pulsar aggregation
+    description: Totals for one tenant or namespace at a point in time.
+    annotations:
+      label_nl: Pulsar aggregatie
+      comment_nl: Totalen voor één tenant of naamruimte op een tijdstip.
+    is_a: Observation
+    slots:
+    - forResource
+  Batch:
+    class_uri: imsg:PulsarBatch
+    title: Pulsar batch
+    description: Published set of observations from one polling cycle.
+    annotations:
+      label_nl: Pulsar meetgroep
+      comment_nl: Gepubliceerde groep waarnemingen uit één meetronde.
+    slots:
+    - at
+    - count
+    - encoding
+  Broker:
+    class_uri: imsg:PulsarBroker
+    title: Pulsar broker
+    description: Pulsar server identified by its administration endpoint.
+    annotations:
+      label_nl: Pulsar broker
+      comment_nl: Pulsar-server geïdentificeerd door zijn beheeradres.
+    is_a: Resource
+    slots:
+    - hostsTopic
+  BrokerStats:
+    class_uri: imsg:PulsarBrokerStats
+    title: Pulsar broker stats
+    description: Connection, traffic and memory counters reported for a broker.
+    annotations:
+      label_nl: Pulsar brokermeting
+      comment_nl: Verbindingen, verkeer en geheugengebruik van een broker.
+    is_a: Observation
+  Cluster:
+    class_uri: imsg:PulsarCluster
+    title: Pulsar cluster
+    description: Named group of brokers in a Pulsar deployment.
+    annotations:
+      label_nl: Pulsar cluster
+      comment_nl: Benoemde groep brokers binnen een Pulsar-installatie.
+    is_a: Resource
+    slots:
+    - hasBroker
+    - hasTenant
+  Consumer:
+    class_uri: imsg:PulsarConsumer
+    title: Pulsar consumer
+    description: Client observed reading from a subscription.
+    annotations:
+      label_nl: Pulsar consument
+      comment_nl: Client die via een abonnement berichten leest.
+    is_a: Resource
+  Environment:
+    class_uri: imsg:PulsarEnvironment
+    title: Pulsar environment
+    description: Connection to a Pulsar deployment managed by the console.
+    annotations:
+      label_nl: Pulsar omgeving
+      comment_nl: Verbinding met een Pulsar-installatie die de console beheert.
+    slots:
+    - hasCluster
+  Namespace:
+    class_uri: imsg:PulsarNamespace
+    title: Pulsar namespace
+    description: Grouping of topics within one Pulsar tenant.
+    annotations:
+      label_nl: Pulsar naamruimte
+      comment_nl: Groep topics binnen één Pulsar-tenant.
+    is_a: Resource
+    slots:
+    - hasTopic
+  Observation:
+    class_uri: imsg:PulsarObservation
+    title: Pulsar observation
+    description: Time-stamped measurement within one environment.
+    annotations:
+      label_nl: Pulsar waarneming
+      comment_nl: Meting met tijdstip binnen één omgeving.
+    slots:
+    - aggregationKey
+    - aggregationType
+    - backlogSize
+    - brokerUrl
+    - collectedAt
+    - computedAt
+    - connectionCount
+    - consumerCount
+    - cpuUsage
+    - createdAt
+    - directMemoryUsage
+    - memoryUsage
+    - msgBacklog
+    - msgRateIn
+    - msgRateOut
+    - msgThroughputIn
+    - msgThroughputOut
+    - namespace
+    - partitionCount
+    - storageSize
+    - subscription
+    - tenant
+    - topic
+    - topicCount
+    - totalBacklog
+    - totalMsgRateIn
+    - totalMsgRateOut
+    - totalStorageSize
+    - updatedAt
+  Permission:
+    class_uri: igov:PulsarPermission
+    title: Pulsar permission
+    description: Explicit action granted within a resource scope.
+    annotations:
+      label_nl: Pulsar recht
+      comment_nl: Expliciet toegekende actie binnen een bepaald bereik.
+    slots:
+    - appliesTo
+  PermissionDefinition:
+    class_uri: igov:PulsarPermissionDefinition
+    title: Pulsar permission definition
+    description: Reusable combination of an action and a resource level.
+    annotations:
+      label_nl: Pulsar rechtdefinitie
+      comment_nl: Herbruikbare combinatie van actie en bronniveau.
+  Producer:
+    class_uri: imsg:PulsarProducer
+    title: Pulsar producer
+    description: Publishing client observed on a topic.
+    annotations:
+      label_nl: Pulsar producent
+      comment_nl: Client die berichten op een topic publiceert.
+    is_a: Resource
+  Resource:
+    class_uri: imsg:PulsarResource
+    title: Pulsar resource
+    description: Identifiable object described by the Pulsar model.
+    annotations:
+      label_nl: Pulsar bron
+      comment_nl: Identificeerbaar object in het Pulsar-model.
+    slots:
+    - hasSample
+  ResourceScope:
+    class_uri: igov:PulsarResourceScope
+    title: Pulsar resource scope
+    description: Target level and optional pattern of a grant.
+    annotations:
+      label_nl: Pulsar bereik
+      comment_nl: Niveau en eventueel patroon waarop een recht van toepassing is.
+    is_a: Resource
+    slots:
+    - pattern
+  Role:
+    class_uri: iid:PulsarRole
+    title: Pulsar role
+    description: Named group of permissions in one environment.
+    annotations:
+      label_nl: Pulsar rol
+      comment_nl: Benoemde groep rechten binnen één omgeving.
+    slots:
+    - grantsPermission
+  RolePermission:
+    class_uri: igov:PulsarRolePermission
+    title: Pulsar role permission
+    description: Grant linking a role to a definition and a scope.
+    annotations:
+      label_nl: Pulsar rolrecht
+      comment_nl: Toekenning die een rol, rechtdefinitie en bereik verbindt.
+    is_a: Permission
+    slots:
+    - definition
+  Schema:
+    class_uri: imsg:PulsarSchema
+    title: Pulsar schema
+    description: Reported data format and optional version of a topic.
+    annotations:
+      label_nl: Pulsar schema
+      comment_nl: Gerapporteerd gegevensformaat en optionele versie van een topic.
+    is_a: Resource
+    slots:
+    - schemaType
+    - schemaVersion
+  Series:
+    class_uri: imsg:PulsarSeries
+    title: Pulsar series
+    description: History of one kind of observation in one environment.
+    annotations:
+      label_nl: Pulsar meetreeks
+      comment_nl: Reeks van één soort meting binnen één omgeving.
+    slots:
+    - batch
+  Subscription:
+    class_uri: imsg:PulsarSubscription
+    title: Pulsar subscription
+    description: Named delivery cursor on a topic.
+    annotations:
+      label_nl: Pulsar abonnement
+      comment_nl: Benoemde leespositie op een topic.
+    is_a: Resource
+    slots:
+    - hasConsumer
+  SubscriptionStats:
+    class_uri: imsg:PulsarSubscriptionStats
+    title: Pulsar subscription stats
+    description: Delivery rates, consumer count and backlog of a subscription.
+    annotations:
+      label_nl: Pulsar abonnementsmeting
+      comment_nl: Leveringssnelheid, aantal consumenten en achterstand van een abonnement.
+    is_a: Observation
+  Tenant:
+    class_uri: imsg:PulsarTenant
+    title: Pulsar tenant
+    description: Administrative subdivision of Pulsar, independent of the installation tenant.
+    annotations:
+      label_nl: Pulsar tenant
+      comment_nl: Beheereenheid binnen Pulsar die losstaat van de installatietenant.
+    is_a: Resource
+    slots:
+    - hasNamespace
+  Topic:
+    class_uri: imsg:PulsarTopic
+    title: Pulsar topic
+    description: Named message stream within a namespace.
+    annotations:
+      label_nl: Pulsar topic
+      comment_nl: Benoemde berichtenstroom in een naamruimte.
+    is_a: Resource
+    slots:
+    - hasProducer
+    - hasSchema
+    - hasSubscription
+  TopicStats:
+    class_uri: imsg:PulsarTopicStats
+    title: Pulsar topic stats
+    description: Storage, rates and backlog observed for one topic.
+    annotations:
+      label_nl: Pulsar topicmeting
+      comment_nl: Opslag, berichtsnelheden en achterstand van één topic.
+    is_a: Observation
+  User:
+    class_uri: iid:PulsarUser
+    title: Pulsar user
+    description: Pseudonymous reference to a console user.
+    annotations:
+      label_nl: Pulsar gebruiker
+      comment_nl: Pseudonieme verwijzing naar een consolegebruiker.
+    slots:
+    - hasRole
+  UserRole:
+    class_uri: iid:PulsarUserRole
+    title: Pulsar user role
+    description: Explicit assignment of a role to a user.
+    annotations:
+      label_nl: Pulsar roltoekenning
+      comment_nl: Expliciete toekenning van een rol aan een gebruiker.
+    slots:
+    - assignedRole
+    - assignedUser
+slots:
+  action:
+    slot_uri: igov:pulsarAction
+    range: string
+    title: action
+    description: Pulsar action.
+    annotations:
+      label_nl: actie
+      comment_nl: Pulsar-kenmerk voor actie.
+  aggregationKey:
+    slot_uri: imsg:pulsarAggregationKey
+    range: string
+    title: aggregation key
+    description: Pulsar aggregation key.
+    domain: Observation
+    annotations:
+      label_nl: aggregatiesleutel
+      comment_nl: Pulsar-kenmerk voor aggregatiesleutel.
+  aggregationType:
+    slot_uri: imsg:pulsarAggregationType
+    range: string
+    title: aggregation type
+    description: Pulsar aggregation type.
+    domain: Observation
+    annotations:
+      label_nl: aggregatiesoort
+      comment_nl: Pulsar-kenmerk voor aggregatiesoort.
+  appliesTo:
+    slot_uri: igov:pulsarAppliesTo
+    range: ResourceScope
+    title: applies to
+    description: Pulsar applies to.
+    domain: Permission
+    annotations:
+      label_nl: geldt voor
+      comment_nl: Pulsar-kenmerk voor geldt voor.
+  assignedRole:
+    slot_uri: iid:pulsarAssignedRole
+    range: Role
+    title: assigned role
+    description: Pulsar assigned role.
+    domain: UserRole
+    annotations:
+      label_nl: toegekende rol
+      comment_nl: Pulsar-kenmerk voor toegekende rol.
+  assignedUser:
+    slot_uri: iid:pulsarAssignedUser
+    range: User
+    title: assigned user
+    description: Pulsar assigned user.
+    domain: UserRole
+    annotations:
+      label_nl: betrokken gebruiker
+      comment_nl: Pulsar-kenmerk voor betrokken gebruiker.
+  at:
+    slot_uri: imsg:pulsarAt
+    range: integer
+    title: at
+    description: Publication order in microseconds since the Unix epoch.
+    domain: Batch
+    annotations:
+      label_nl: meettijd in microseconden sinds de Unix-epoch
+      comment_nl: Pulsar-kenmerk voor meettijd in microseconden sinds de Unix-epoch.
+  backlogSize:
+    slot_uri: imsg:pulsarBacklogSize
+    range: integer
+    title: backlog size
+    description: Pulsar backlog size.
+    domain: Observation
+    annotations:
+      label_nl: achterstand in bytes
+      comment_nl: Pulsar-kenmerk voor achterstand in bytes.
+  batch:
+    slot_uri: imsg:pulsarBatch
+    range: Batch
+    title: batch
+    description: Pulsar batch.
+    domain: Series
+    multivalued: true
+    annotations:
+      label_nl: meetgroep
+      comment_nl: Pulsar-kenmerk voor meetgroep.
+  brokerUrl:
+    slot_uri: imsg:pulsarBrokerUrl
+    range: string
+    title: broker url
+    description: Pulsar broker url.
+    domain: Observation
+    annotations:
+      label_nl: beheeradres van de broker
+      comment_nl: Pulsar-kenmerk voor beheeradres van de broker.
+  collectedAt:
+    slot_uri: imsg:pulsarCollectedAt
+    range: datetime
+    title: collected at
+    description: Pulsar collected at.
+    domain: Observation
+    annotations:
+      label_nl: gemeten op
+      comment_nl: Pulsar-kenmerk voor gemeten op.
+  computedAt:
+    slot_uri: imsg:pulsarComputedAt
+    range: datetime
+    title: computed at
+    description: Pulsar computed at.
+    domain: Observation
+    annotations:
+      label_nl: berekend op
+      comment_nl: Pulsar-kenmerk voor berekend op.
+  connectionCount:
+    slot_uri: imsg:pulsarConnectionCount
+    range: integer
+    title: connection count
+    description: Pulsar connection count.
+    domain: Observation
+    annotations:
+      label_nl: aantal verbindingen
+      comment_nl: Pulsar-kenmerk voor aantal verbindingen.
+  consumerCount:
+    slot_uri: imsg:pulsarConsumerCount
+    range: integer
+    title: consumer count
+    description: Pulsar consumer count.
+    domain: Observation
+    annotations:
+      label_nl: aantal consumenten
+      comment_nl: Pulsar-kenmerk voor aantal consumenten.
+  count:
+    slot_uri: imsg:pulsarCount
+    range: integer
+    title: count
+    description: Pulsar count.
+    domain: Batch
+    annotations:
+      label_nl: aantal metingen
+      comment_nl: Pulsar-kenmerk voor aantal metingen.
+  cpuUsage:
+    slot_uri: imsg:pulsarCpuUsage
+    range: double
+    title: cpu usage
+    description: Pulsar cpu usage.
+    domain: Observation
+    annotations:
+      label_nl: processorgebruik
+      comment_nl: Pulsar-kenmerk voor processorgebruik.
+  createdAt:
+    slot_uri: imsg:pulsarCreatedAt
+    range: datetime
+    title: created at
+    description: Pulsar created at.
+    domain: Observation
+    annotations:
+      label_nl: aangemaakt op
+      comment_nl: Pulsar-kenmerk voor aangemaakt op.
+  definition:
+    slot_uri: igov:pulsarDefinition
+    range: PermissionDefinition
+    title: definition
+    description: Pulsar definition.
+    domain: RolePermission
+    annotations:
+      label_nl: rechtdefinitie
+      comment_nl: Pulsar-kenmerk voor rechtdefinitie.
+  directMemoryUsage:
+    slot_uri: imsg:pulsarDirectMemoryUsage
+    range: double
+    title: direct memory usage
+    description: Pulsar direct memory usage.
+    domain: Observation
+    annotations:
+      label_nl: direct geheugengebruik
+      comment_nl: Pulsar-kenmerk voor direct geheugengebruik.
+  encoding:
+    slot_uri: imsg:pulsarEncoding
+    range: string
+    title: encoding
+    description: Pulsar encoding.
+    domain: Batch
+    annotations:
+      label_nl: opslagformaat
+      comment_nl: Pulsar-kenmerk voor opslagformaat.
+  forResource:
+    slot_uri: imsg:pulsarForResource
+    range: Resource
+    title: for resource
+    description: Pulsar for resource.
+    domain: Aggregation
+    annotations:
+      label_nl: gemeten bron
+      comment_nl: Pulsar-kenmerk voor gemeten bron.
+  grantsPermission:
+    slot_uri: igov:pulsarGrantsPermission
+    range: Permission
+    title: grants permission
+    description: Explicit grant. Effective authorization also depends on the console policy.
+    domain: Role
+    multivalued: true
+    annotations:
+      label_nl: verleent recht
+      comment_nl: Pulsar-kenmerk voor verleent recht.
+  hasBroker:
+    slot_uri: imsg:pulsarHasBroker
+    range: Broker
+    title: has broker
+    description: Pulsar has broker.
+    domain: Cluster
+    multivalued: true
+    annotations:
+      label_nl: heeft broker
+      comment_nl: Pulsar-kenmerk voor heeft broker.
+  hasCluster:
+    slot_uri: imsg:pulsarHasCluster
+    range: Cluster
+    title: has cluster
+    description: Pulsar has cluster.
+    domain: Environment
+    multivalued: true
+    annotations:
+      label_nl: heeft cluster
+      comment_nl: Pulsar-kenmerk voor heeft cluster.
+  hasConsumer:
+    slot_uri: imsg:pulsarHasConsumer
+    range: Consumer
+    title: has consumer
+    description: Pulsar has consumer.
+    domain: Subscription
+    multivalued: true
+    annotations:
+      label_nl: heeft consument
+      comment_nl: Pulsar-kenmerk voor heeft consument.
+  hasNamespace:
+    slot_uri: imsg:pulsarHasNamespace
+    range: Namespace
+    title: has namespace
+    description: Pulsar has namespace.
+    domain: Tenant
+    multivalued: true
+    annotations:
+      label_nl: heeft naamruimte
+      comment_nl: Pulsar-kenmerk voor heeft naamruimte.
+  hasProducer:
+    slot_uri: imsg:pulsarHasProducer
+    range: Producer
+    title: has producer
+    description: Pulsar has producer.
+    domain: Topic
+    multivalued: true
+    annotations:
+      label_nl: heeft producent
+      comment_nl: Pulsar-kenmerk voor heeft producent.
+  hasRole:
+    slot_uri: iid:pulsarHasRole
+    range: Role
+    title: has role
+    description: Pulsar has role.
+    domain: User
+    multivalued: true
+    annotations:
+      label_nl: heeft rol
+      comment_nl: Pulsar-kenmerk voor heeft rol.
+  hasSample:
+    slot_uri: imsg:pulsarHasSample
+    range: Observation
+    title: has sample
+    description: Pulsar has sample.
+    domain: Resource
+    multivalued: true
+    annotations:
+      label_nl: heeft meting
+      comment_nl: Pulsar-kenmerk voor heeft meting.
+  hasSchema:
+    slot_uri: imsg:pulsarHasSchema
+    range: Schema
+    title: has schema
+    description: Pulsar has schema.
+    domain: Topic
+    multivalued: true
+    annotations:
+      label_nl: heeft schema
+      comment_nl: Pulsar-kenmerk voor heeft schema.
+  hasSubscription:
+    slot_uri: imsg:pulsarHasSubscription
+    range: Subscription
+    title: has subscription
+    description: Pulsar has subscription.
+    domain: Topic
+    multivalued: true
+    annotations:
+      label_nl: heeft abonnement
+      comment_nl: Pulsar-kenmerk voor heeft abonnement.
+  hasTenant:
+    slot_uri: imsg:pulsarHasTenant
+    range: Tenant
+    title: has tenant
+    description: The tenant lists this cluster as allowed. This does not imply a running workload.
+    domain: Cluster
+    multivalued: true
+    annotations:
+      label_nl: staat tenant toe
+      comment_nl: Pulsar-kenmerk voor staat tenant toe.
+  hasTopic:
+    slot_uri: imsg:pulsarHasTopic
+    range: Topic
+    title: has topic
+    description: Pulsar has topic.
+    domain: Namespace
+    multivalued: true
+    annotations:
+      label_nl: heeft topic
+      comment_nl: Pulsar-kenmerk voor heeft topic.
+  hostsTopic:
+    slot_uri: imsg:pulsarHostsTopic
+    range: Topic
+    title: hosts topic
+    description: Broker returned by the Pulsar topic lookup during this poll.
+    domain: Broker
+    multivalued: true
+    annotations:
+      label_nl: beheert topic
+      comment_nl: Pulsar-kenmerk voor beheert topic.
+  inEnvironment:
+    slot_uri: imsg:pulsarInEnvironment
+    range: Environment
+    title: in environment
+    description: Pulsar in environment.
+    annotations:
+      label_nl: in omgeving
+      comment_nl: Pulsar-kenmerk voor in omgeving.
+    multivalued: false
+  memoryUsage:
+    slot_uri: imsg:pulsarMemoryUsage
+    range: double
+    title: memory usage
+    description: Pulsar memory usage.
+    domain: Observation
+    annotations:
+      label_nl: geheugengebruik
+      comment_nl: Pulsar-kenmerk voor geheugengebruik.
+  msgBacklog:
+    slot_uri: imsg:pulsarMsgBacklog
+    range: integer
+    title: msg backlog
+    description: Pulsar msg backlog.
+    domain: Observation
+    annotations:
+      label_nl: achterstand in berichten
+      comment_nl: Pulsar-kenmerk voor achterstand in berichten.
+  msgRateIn:
+    slot_uri: imsg:pulsarMsgRateIn
+    range: double
+    title: msg rate in
+    description: Pulsar msg rate in.
+    domain: Observation
+    annotations:
+      label_nl: inkomende berichten per seconde
+      comment_nl: Pulsar-kenmerk voor inkomende berichten per seconde.
+  msgRateOut:
+    slot_uri: imsg:pulsarMsgRateOut
+    range: double
+    title: msg rate out
+    description: Pulsar msg rate out.
+    domain: Observation
+    annotations:
+      label_nl: uitgaande berichten per seconde
+      comment_nl: Pulsar-kenmerk voor uitgaande berichten per seconde.
+  msgThroughputIn:
+    slot_uri: imsg:pulsarMsgThroughputIn
+    range: double
+    title: msg throughput in
+    description: Pulsar msg throughput in.
+    domain: Observation
+    annotations:
+      label_nl: inkomende bytes per seconde
+      comment_nl: Pulsar-kenmerk voor inkomende bytes per seconde.
+  msgThroughputOut:
+    slot_uri: imsg:pulsarMsgThroughputOut
+    range: double
+    title: msg throughput out
+    description: Pulsar msg throughput out.
+    domain: Observation
+    annotations:
+      label_nl: uitgaande bytes per seconde
+      comment_nl: Pulsar-kenmerk voor uitgaande bytes per seconde.
+  name:
+    slot_uri: imsg:pulsarName
+    range: string
+    title: name
+    description: Pulsar name.
+    annotations:
+      label_nl: naam
+      comment_nl: Pulsar-kenmerk voor naam.
+  namespace:
+    slot_uri: imsg:pulsarNamespace
+    range: string
+    title: namespace
+    description: Pulsar namespace.
+    domain: Observation
+    annotations:
+      label_nl: naamruimte
+      comment_nl: Pulsar-kenmerk voor naamruimte.
+  partitionCount:
+    slot_uri: imsg:pulsarPartitionCount
+    range: integer
+    title: partition count
+    description: Pulsar partition count.
+    domain: Observation
+    annotations:
+      label_nl: aantal partities
+      comment_nl: Pulsar-kenmerk voor aantal partities.
+  pattern:
+    slot_uri: igov:pulsarPattern
+    range: string
+    title: pattern
+    description: Pulsar pattern.
+    domain: ResourceScope
+    annotations:
+      label_nl: bronpatroon
+      comment_nl: Pulsar-kenmerk voor bronpatroon.
+  resourceLevel:
+    slot_uri: igov:pulsarResourceLevel
+    range: string
+    title: resource level
+    description: Pulsar resource level.
+    annotations:
+      label_nl: bronniveau
+      comment_nl: Pulsar-kenmerk voor bronniveau.
+  schemaType:
+    slot_uri: imsg:pulsarSchemaType
+    range: string
+    title: schema type
+    description: Pulsar schema type.
+    domain: Schema
+    annotations:
+      label_nl: schematype
+      comment_nl: Pulsar-kenmerk voor schematype.
+  schemaVersion:
+    slot_uri: imsg:pulsarSchemaVersion
+    range: string
+    title: schema version
+    description: Pulsar schema version.
+    domain: Schema
+    annotations:
+      label_nl: schemaversie
+      comment_nl: Pulsar-kenmerk voor schemaversie.
+  storageSize:
+    slot_uri: imsg:pulsarStorageSize
+    range: integer
+    title: storage size
+    description: Pulsar storage size.
+    domain: Observation
+    annotations:
+      label_nl: opslag in bytes
+      comment_nl: Pulsar-kenmerk voor opslag in bytes.
+  subscription:
+    slot_uri: imsg:pulsarSubscription
+    range: string
+    title: subscription
+    description: Pulsar subscription.
+    domain: Observation
+    annotations:
+      label_nl: abonnement
+      comment_nl: Pulsar-kenmerk voor abonnement.
+  tenant:
+    slot_uri: imsg:pulsarTenant
+    range: string
+    title: tenant
+    description: Pulsar tenant.
+    domain: Observation
+    annotations:
+      label_nl: tenant
+      comment_nl: Pulsar-kenmerk voor tenant.
+  topic:
+    slot_uri: imsg:pulsarTopic
+    range: string
+    title: topic
+    description: Pulsar topic.
+    domain: Observation
+    annotations:
+      label_nl: topic
+      comment_nl: Pulsar-kenmerk voor topic.
+  topicCount:
+    slot_uri: imsg:pulsarTopicCount
+    range: integer
+    title: topic count
+    description: Pulsar topic count.
+    domain: Observation
+    annotations:
+      label_nl: aantal topics
+      comment_nl: Pulsar-kenmerk voor aantal topics.
+  totalBacklog:
+    slot_uri: imsg:pulsarTotalBacklog
+    range: integer
+    title: total backlog
+    description: Pulsar total backlog.
+    domain: Observation
+    annotations:
+      label_nl: totale achterstand
+      comment_nl: Pulsar-kenmerk voor totale achterstand.
+  totalMsgRateIn:
+    slot_uri: imsg:pulsarTotalMsgRateIn
+    range: double
+    title: total msg rate in
+    description: Pulsar total msg rate in.
+    domain: Observation
+    annotations:
+      label_nl: totaal inkomende berichten per seconde
+      comment_nl: Pulsar-kenmerk voor totaal inkomende berichten per seconde.
+  totalMsgRateOut:
+    slot_uri: imsg:pulsarTotalMsgRateOut
+    range: double
+    title: total msg rate out
+    description: Pulsar total msg rate out.
+    domain: Observation
+    annotations:
+      label_nl: totaal uitgaande berichten per seconde
+      comment_nl: Pulsar-kenmerk voor totaal uitgaande berichten per seconde.
+  totalStorageSize:
+    slot_uri: imsg:pulsarTotalStorageSize
+    range: integer
+    title: total storage size
+    description: Pulsar total storage size.
+    domain: Observation
+    annotations:
+      label_nl: totale opslag in bytes
+      comment_nl: Pulsar-kenmerk voor totale opslag in bytes.
+  updatedAt:
+    slot_uri: imsg:pulsarUpdatedAt
+    range: datetime
+    title: updated at
+    description: Pulsar updated at.
+    domain: Observation
+    annotations:
+      label_nl: bijgewerkt op
+      comment_nl: Pulsar-kenmerk voor bijgewerkt op.

@@ -4,7 +4,7 @@ import base64
 import json
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.core.exceptions import NotFoundError, RateLimitError, ValidationError
 from app.core.logging import get_logger
@@ -19,7 +19,7 @@ class MessageBrowserService:
 
     def __init__(
         self,
-        session: AsyncSession,
+        session: GraphSession,
         pulsar_client: PulsarAdminService,
         cache: CacheService,
     ) -> None:
@@ -38,60 +38,25 @@ class MessageBrowserService:
                 remaining=remaining,
             )
 
-    def decode_message_payload(
-        self,
-        payload: bytes | str | dict | list,
-        encoding: str = "utf-8",
-    ) -> dict[str, Any]:
-        """Decode message payload and return decoded content with metadata."""
-        # Already parsed JSON (dict or list)
-        if isinstance(payload, (dict, list)):
-            return {
-                "type": "json",
-                "content": payload,
-                "raw": json.dumps(payload),
-            }
-
-        if isinstance(payload, str):
-            # Already a string, try to parse as JSON
-            try:
-                return {
-                    "type": "json",
-                    "content": json.loads(payload),
-                    "raw": payload,
-                }
-            except json.JSONDecodeError:
-                return {
-                    "type": "text",
-                    "content": payload,
-                    "raw": payload,
-                }
-
-        # Binary payload
+    @staticmethod
+    def decode_message_payload(payload: bytes, encoding: str = "utf-8") -> dict[str, Any]:
+        """Measure the original message body before JSON parsing or base64 encoding."""
+        size = len(payload)
         try:
-            # Try UTF-8 decode first
             text = payload.decode(encoding)
-            # Try to parse as JSON
-            try:
-                return {
-                    "type": "json",
-                    "content": json.loads(text),
-                    "raw": text,
-                }
-            except json.JSONDecodeError:
-                return {
-                    "type": "text",
-                    "content": text,
-                    "raw": text,
-                }
         except UnicodeDecodeError:
-            # Binary data, base64 encode
             return {
                 "type": "binary",
                 "content": base64.b64encode(payload).decode("ascii"),
                 "raw": None,
-                "size": len(payload),
+                "size": size,
             }
+
+        try:
+            content = json.loads(text)
+        except json.JSONDecodeError:
+            return {"type": "text", "content": text, "raw": text, "size": size}
+        return {"type": "json", "content": content, "raw": text, "size": size}
 
     async def browse_messages(
         self,

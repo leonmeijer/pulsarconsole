@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import GraphSession
 
 from app.api.deps import (
     get_db,
@@ -167,14 +167,14 @@ class UserPermissionsResponse(BaseModel):
 
 
 async def get_rbac_service(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db,scope="function")],
 ) -> RBACService:
     """Get RBAC service."""
     return RBACService(db)
 
 
 async def get_active_environment_id(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[GraphSession, Depends(get_db,scope="function")],
 ) -> UUID:
     """Get the active environment ID."""
     from app.repositories.environment import EnvironmentRepository

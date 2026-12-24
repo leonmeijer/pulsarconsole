@@ -17,8 +17,6 @@ replicas:
     count: 1
   - name: pulsar-console-frontend
     count: 1
-  - name: pulsar-console-worker
-    count: 1
 
 # Override configmap for development
 patches:
@@ -50,7 +48,6 @@ patches:
 # Use development images
 images:
   - name: ghcr.io/leonmeijer/pulsar-console-api
-    newTag: dev
-  - name: ghcr.io/leonmeijer/pulsar-console-frontend
-    newName: ghcr.io/leonmeijer/pulsar-console-ui
-    newTag: dev
+    newTag: v2.2.0
+  - name: ghcr.io/leonmeijer/pulsar-console-ui
+    newTag: v2.2.0

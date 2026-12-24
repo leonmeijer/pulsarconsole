@@ -1,76 +1,44 @@
 """User repository for database operations."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select, func
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
-
+from app.core.database import GraphSession
 from app.models.user import User
-from app.models.user_role import UserRole
 from app.repositories.base import BaseRepository
+from app.repositories.user_role import UserRoleRepository
 
 
 class UserRepository(BaseRepository[User]):
     """Repository for User model operations."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: GraphSession) -> None:
         super().__init__(User, session)
 
     async def get_by_email(self, email: str) -> User | None:
-        """Get a user by email."""
-        result = await self.session.execute(
-            select(User).where(User.email == email)
-        )
-        return result.scalar_one_or_none()
+        return self.first(email=email)
 
-    async def get_by_subject_and_issuer(
-        self, subject: str, issuer: str
-    ) -> User | None:
-        """Get a user by OIDC subject and issuer."""
-        result = await self.session.execute(
-            select(User).where(
-                User.subject == subject,
-                User.issuer == issuer
-            )
-        )
-        return result.scalar_one_or_none()
+    async def get_by_subject_and_issuer(self, subject: str, issuer: str) -> User | None:
+        return self.first(subject=subject, issuer=issuer)
 
     async def get_with_roles(self, user_id: UUID) -> User | None:
-        """Get a user with their roles loaded."""
-        result = await self.session.execute(
-            select(User)
-            .where(User.id == user_id)
-            .options(
-                selectinload(User.user_roles).selectinload(UserRole.role)
-            )
-        )
-        return result.scalar_one_or_none()
+        user = await self.get_by_id(user_id)
+        if user:
+            user.user_roles = await UserRoleRepository(self.session).get_user_roles(user_id)
+        return user
 
-    async def get_active_users(
-        self, skip: int = 0, limit: int = 100
-    ) -> list[User]:
-        """Get all active users."""
+    async def get_active_users(self, skip: int = 0, limit: int = 100) -> list[User]:
         from app.config import settings
-        
-        query = select(User).where(User.is_active == True)
-        
-        # In OIDC mode, hide the system user from the list to avoid confusion
-        if settings.oidc_enabled:
-            query = query.where(User.email != "system@localhost")
-            
-        result = await self.session.execute(
-            query.offset(skip).limit(limit)
-        )
-        return list(result.scalars().all())
+
+        return [
+            u
+            for u in self.find(is_active=True)
+            if not settings.oidc_enabled or u.email != "system@localhost"
+        ][skip : skip + limit]
 
     async def update_last_login(self, user_id: UUID) -> User | None:
         """Update user's last login timestamp."""
-        return await self.update(
-            user_id,
-            last_login_at=datetime.now(timezone.utc)
-        )
+        return await self.update(user_id, last_login_at=datetime.now(UTC))
 
     async def deactivate(self, user_id: UUID) -> User | None:
         """Deactivate a user."""
@@ -85,11 +53,7 @@ class UserRepository(BaseRepository[User]):
         return await self.update(user_id, is_global_admin=is_admin)
 
     async def count_all(self) -> int:
-        """Count all users in the system."""
-        result = await self.session.execute(
-            select(func.count(User.id))
-        )
-        return result.scalar_one()
+        return await self.count()
 
     async def find_or_create_from_oidc(
         self,
@@ -119,16 +83,13 @@ class UserRepository(BaseRepository[User]):
                 user.display_name = display_name
             if avatar_url:
                 user.avatar_url = avatar_url
-            user.last_login_at = datetime.now(timezone.utc)
+            user.last_login_at = datetime.now(UTC)
             await self.session.flush()
             return user, False, False
 
         # Check if this is the first user in the system (excluding dev SYSTEM user)
         # We check for any user that is not the system user
-        result = await self.session.execute(
-            select(func.count(User.id)).where(User.email != "system@localhost")
-        )
-        real_user_count = result.scalar_one()
+        real_user_count = sum(u.email != "system@localhost" for u in self.find())
         is_first_user = real_user_count == 0
 
         # Create new user - first user becomes global admin
@@ -138,7 +99,7 @@ class UserRepository(BaseRepository[User]):
             email=email,
             display_name=display_name,
             avatar_url=avatar_url,
-            last_login_at=datetime.now(timezone.utc),
+            last_login_at=datetime.now(UTC),
             is_global_admin=is_first_user,
         )
         return user, True, is_first_user

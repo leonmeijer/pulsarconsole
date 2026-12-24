@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -255,6 +256,38 @@ class PulsarAdminService:
     # -------------------------------------------------------------------------
     # Tenant operations
     # -------------------------------------------------------------------------
+
+    async def topic_metadata(self, tenant: str, namespace: str, topic: str) -> dict[str, Any]:
+        """Optional topology calls must not trip the circuit breaker for live stats."""
+        client = await self._get_client()
+        path = "/".join(quote(part, safe="") for part in (tenant, namespace, topic))
+
+        async def optional(url: str) -> dict[str, Any]:
+            try:
+                response = await client.get(url, timeout=1.5, follow_redirects=False)
+                if response.status_code == 200:
+                    result = response.json()
+                    if isinstance(result, dict):
+                        return result
+            except (httpx.HTTPError, ValueError):
+                logger.debug("Pulsar topology metadata unavailable")
+            return {}
+
+        lookup, schema = await asyncio.gather(
+            optional(f"/lookup/v2/topic/persistent/{path}"),
+            optional(f"/admin/v2/schemas/{path}/schema"),
+        )
+        result = {}
+        if isinstance(schema.get("type"), str) and schema["type"]:
+            version = schema.get("version")
+            result["schema"] = (schema["type"], str(version) if isinstance(version, (str, int)) else None)
+        try:
+            url = urlsplit(str(lookup.get("httpUrl") or lookup.get("httpUrlTls") or ""))
+            if url.scheme in ("http", "https") and url.hostname and url.port and not url.username:
+                result["broker"] = url.netloc
+        except ValueError:
+            pass
+        return result
 
     async def get_tenants(self) -> list[str]:
         """Get list of tenants."""
@@ -1022,12 +1055,6 @@ class PulsarAdminService:
                 )
 
                 if response.status_code == 200:
-                    # Try to parse as JSON first
-                    try:
-                        content = response.json()
-                    except Exception:
-                        content = response.text
-
                     # Get message metadata from headers
                     msg_data = {
                         "index": i - 1,
@@ -1037,7 +1064,7 @@ class PulsarAdminService:
                         "key": response.headers.get("X-Pulsar-partition-key", ""),
                         "eventTime": response.headers.get("X-Pulsar-event-time", ""),
                         "properties": {},
-                        "payload": content,
+                        "payload": response.content,
                         "redeliveryCount": 0,
                     }
 
@@ -1186,11 +1213,6 @@ class PulsarAdminService:
         )
 
         if response.status_code == 200:
-            try:
-                content = response.json()
-            except Exception:
-                content = response.text
-
             return {
                 "messageId": f"{ledger_id}:{entry_id}",
                 "publishTime": response.headers.get("X-Pulsar-publish-time", ""),
@@ -1198,7 +1220,7 @@ class PulsarAdminService:
                 "key": response.headers.get("X-Pulsar-partition-key", ""),
                 "eventTime": response.headers.get("X-Pulsar-event-time", ""),
                 "properties": {},
-                "payload": content,
+                "payload": response.content,
             }
         elif response.status_code == 404:
             raise NotFoundError("message", f"{ledger_id}:{entry_id}")
@@ -1244,11 +1266,6 @@ class PulsarAdminService:
                 )
 
                 if response.status_code == 200:
-                    try:
-                        content = response.json()
-                    except Exception:
-                        content = response.text
-
                     msg_data = {
                         "index": i,
                         "messageId": response.headers.get("X-Pulsar-Message-Id", f"msg-{i}"),
@@ -1257,7 +1274,7 @@ class PulsarAdminService:
                         "key": response.headers.get("X-Pulsar-partition-key", ""),
                         "eventTime": response.headers.get("X-Pulsar-event-time", ""),
                         "properties": {},
-                        "payload": content,
+                        "payload": response.content,
                         "redeliveryCount": 0,
                     }
                     messages.append(msg_data)

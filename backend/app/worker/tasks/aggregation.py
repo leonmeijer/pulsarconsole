@@ -1,87 +1,32 @@
 """Aggregation computation tasks."""
 
-import asyncio
-from datetime import datetime, timezone
-
-from sqlalchemy import and_, func, select
+from typing import TypedDict
 
 from app.core.database import worker_session_factory
 from app.core.logging import get_logger
-from app.core.redis import close_redis
 from app.models.stats import Aggregation, SubscriptionStats, TopicStats
-from app.repositories.environment import EnvironmentRepository
-from app.worker.celery_app import celery_app
+from app.repositories.stats import Measurements
 
 logger = get_logger(__name__)
 
 
-def run_async(coro):
-    """Run async coroutine in sync context."""
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        return loop.run_until_complete(coro)
-    finally:
-        loop.run_until_complete(close_redis())
-        loop.close()
+class Totals(TypedDict):
+    topic_count: int
+    total_msg_rate_in: float
+    total_msg_rate_out: float
+    total_backlog: int
+    total_storage_size: int
 
 
-async def _compute_aggregations_async():
+async def _compute_aggregations_async() -> int:
     """Compute aggregations from latest topic and subscription stats."""
     async with worker_session_factory() as session:
-        # Get environment ID
-        env_repo = EnvironmentRepository(session)
-        envs = await env_repo.get_all(limit=1)
-        if not envs:
-            logger.warning("No environment configured, skipping aggregation computation")
+        measurements = Measurements(session)
+        env_id = measurements.environment_id
+        if not env_id:
             return 0
-        env_id = envs[0].id
-
-        # Get latest stats per topic using a subquery
-        subq = (
-            select(
-                TopicStats.topic,
-                func.max(TopicStats.collected_at).label("max_collected"),
-            )
-            .group_by(TopicStats.topic)
-            .subquery()
-        )
-
-        # Join to get full stats for latest collection
-        latest_stats = await session.execute(
-            select(TopicStats)
-            .join(
-                subq,
-                (TopicStats.topic == subq.c.topic)
-                & (TopicStats.collected_at == subq.c.max_collected),
-            )
-        )
-        stats_list = latest_stats.scalars().all()
-
-        # Get latest subscription stats for backlog calculation
-        sub_subq = (
-            select(
-                SubscriptionStats.topic,
-                SubscriptionStats.subscription,
-                func.max(SubscriptionStats.collected_at).label("max_collected"),
-            )
-            .group_by(SubscriptionStats.topic, SubscriptionStats.subscription)
-            .subquery()
-        )
-
-        latest_sub_stats = await session.execute(
-            select(SubscriptionStats)
-            .join(
-                sub_subq,
-                and_(
-                    SubscriptionStats.topic == sub_subq.c.topic,
-                    SubscriptionStats.subscription == sub_subq.c.subscription,
-                    SubscriptionStats.collected_at == sub_subq.c.max_collected,
-                ),
-            )
-        )
-        sub_stats_list = latest_sub_stats.scalars().all()
-
+        stats_list = await measurements.latest(TopicStats)
+        sub_stats_list = await measurements.latest(SubscriptionStats)
         # Build backlog map from subscription stats (tenant, namespace) -> total_backlog
         backlog_by_namespace = {}
         for sub_stat in sub_stats_list:
@@ -91,7 +36,7 @@ async def _compute_aggregations_async():
             backlog_by_namespace[key] += sub_stat.msg_backlog or 0
 
         # Aggregate by namespace
-        namespace_aggs = {}
+        namespace_aggs: dict[tuple[str, str], Totals] = {}
         for stat in stats_list:
             key = (stat.tenant, stat.namespace)
             if key not in namespace_aggs:
@@ -123,7 +68,7 @@ async def _compute_aggregations_async():
                 }
 
         # Aggregate by tenant
-        tenant_aggs = {}
+        tenant_aggs: dict[str, Totals] = {}
         for (tenant, _namespace), ns_agg in namespace_aggs.items():
             if tenant not in tenant_aggs:
                 tenant_aggs[tenant] = {
@@ -140,89 +85,19 @@ async def _compute_aggregations_async():
             t_agg["total_backlog"] += ns_agg["total_backlog"]
             t_agg["total_storage_size"] += ns_agg["total_storage_size"]
 
-        # Upsert aggregations
-        now = datetime.now(timezone.utc)
-        count = 0
-
-        # Namespace aggregations
-        for (tenant, namespace), agg_data in namespace_aggs.items():
-            agg_key = f"{tenant}/{namespace}"
-            result = await session.execute(
-                select(Aggregation).where(
-                    Aggregation.environment_id == env_id,
-                    Aggregation.aggregation_type == "namespace",
-                    Aggregation.aggregation_key == agg_key,
-                )
+        rows = [
+            Aggregation(
+                environment_id=env_id,
+                aggregation_type="namespace",
+                aggregation_key=f"{tenant}/{ns}",
+                **values,
             )
-            existing = result.scalar_one_or_none()
-
-            if existing:
-                existing.topic_count = agg_data["topic_count"]
-                existing.total_msg_rate_in = agg_data["total_msg_rate_in"]
-                existing.total_msg_rate_out = agg_data["total_msg_rate_out"]
-                existing.total_backlog = agg_data["total_backlog"]
-                existing.total_storage_size = agg_data["total_storage_size"]
-                existing.computed_at = now
-            else:
-                agg = Aggregation(
-                    environment_id=env_id,
-                    aggregation_type="namespace",
-                    aggregation_key=agg_key,
-                    topic_count=agg_data["topic_count"],
-                    total_msg_rate_in=agg_data["total_msg_rate_in"],
-                    total_msg_rate_out=agg_data["total_msg_rate_out"],
-                    total_backlog=agg_data["total_backlog"],
-                    total_storage_size=agg_data["total_storage_size"],
-                    computed_at=now,
-                )
-                session.add(agg)
-            count += 1
-
-        # Tenant aggregations
-        for tenant, agg_data in tenant_aggs.items():
-            result = await session.execute(
-                select(Aggregation).where(
-                    Aggregation.environment_id == env_id,
-                    Aggregation.aggregation_type == "tenant",
-                    Aggregation.aggregation_key == tenant,
-                )
+            for (tenant, ns), values in namespace_aggs.items()
+        ]
+        rows.extend(
+            Aggregation(
+                environment_id=env_id, aggregation_type="tenant", aggregation_key=tenant, **values
             )
-            existing = result.scalar_one_or_none()
-
-            if existing:
-                existing.topic_count = agg_data["topic_count"]
-                existing.total_msg_rate_in = agg_data["total_msg_rate_in"]
-                existing.total_msg_rate_out = agg_data["total_msg_rate_out"]
-                existing.total_backlog = agg_data["total_backlog"]
-                existing.total_storage_size = agg_data["total_storage_size"]
-                existing.computed_at = now
-            else:
-                agg = Aggregation(
-                    environment_id=env_id,
-                    aggregation_type="tenant",
-                    aggregation_key=tenant,
-                    topic_count=agg_data["topic_count"],
-                    total_msg_rate_in=agg_data["total_msg_rate_in"],
-                    total_msg_rate_out=agg_data["total_msg_rate_out"],
-                    total_backlog=agg_data["total_backlog"],
-                    total_storage_size=agg_data["total_storage_size"],
-                    computed_at=now,
-                )
-                session.add(agg)
-            count += 1
-
-        await session.commit()
-        return count
-
-
-@celery_app.task(bind=True, max_retries=3)
-def compute_aggregations(self):
-    """Compute tenant and namespace aggregations."""
-    logger.info("Starting aggregation computation")
-    try:
-        count = run_async(_compute_aggregations_async())
-        logger.info("Aggregation computation completed", aggregations=count)
-        return {"aggregations": count}
-    except Exception as e:
-        logger.error("Aggregation computation failed", error=str(e))
-        raise self.retry(exc=e, countdown=10 * (self.request.retries + 1))
+            for tenant, values in tenant_aggs.items()
+        )
+        return await measurements.publish(Aggregation, rows)

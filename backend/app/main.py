@@ -1,21 +1,22 @@
 """Pulsar Console API - FastAPI Application."""
 
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_client import make_asgi_app
 
-from app.config import settings
-from app.core.database import close_db, init_db
-from app.core.logging import get_logger, setup_logging
-from app.core.redis import close_redis, init_redis
-from app.middleware import ErrorHandlerMiddleware, RequestLoggingMiddleware
-
 # Import new API v1 router
 from app.api.v1 import router as api_v1_router
+from app.config import settings
+from app.core.database import GraphSession, init_db
+from app.core.indentiadb import Conflict, StoreError
+from app.core.logging import get_logger, setup_logging
+from app.middleware import ErrorHandlerMiddleware, RequestLoggingMiddleware
+from app.ontology import VERSION, install
+from app.worker.scheduler import background_jobs
 
 # Set up logging
 setup_logging()
@@ -38,7 +39,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # Initialize database
     try:
-        await init_db()
+        async with GraphSession() as session:
+            await install(session)
         logger.info("Database initialized")
     except Exception as e:
         logger.error("Failed to initialize database", error=str(e))
@@ -48,8 +50,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if settings.pulsar_auto_provision:
         try:
             from app.core.database import async_session_factory
-            from app.services.environment import EnvironmentService
             from app.models.environment import AuthMode
+            from app.services.environment import EnvironmentService
 
             async with async_session_factory() as session:
                 env_service = EnvironmentService(session)
@@ -93,47 +95,55 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             seed_service = SeedService(session)
             await seed_service.seed_all_environments()
             await session.commit()
-        # Log message is now handled within seed_all_environments for better accuracy
+            if not settings.oidc_enabled:
+                from app.api.deps import _get_or_create_dev_user
+
+                await _get_or_create_dev_user(session)
+                await session.commit()
     except Exception as e:
-        logger.warning("Failed to initialize seed data", error=str(e))
+        logger.error("Failed to initialize seed data", error=type(e).__name__)
+        raise
 
-    # Initialize Redis
-    try:
-        await init_redis()
-        logger.info("Redis initialized")
-    except Exception as e:
-        logger.warning("Failed to initialize Redis, continuing without cache", error=str(e))
-
-    yield
-
-    # Shutdown
+    async with background_jobs() as scheduler:
+        app.state.scheduler = scheduler
+        yield
     logger.info("Shutting down Pulsar Console API")
-    await close_db()
-    await close_redis()
 
 
 # Create FastAPI application
 app = FastAPI(
     title="Pulsar Console API",
     description="Modern management and monitoring API for Apache Pulsar",
-    version="0.1.0",
+    version=VERSION,
     lifespan=lifespan,
     docs_url="/docs" if settings.debug else None,
     redoc_url="/redoc" if settings.debug else None,
 )
 
-# Add middleware (order matters - first added is outermost)
+
+@app.exception_handler(Conflict)
+async def graph_conflict(_request: Request, exc: Conflict) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+
+@app.exception_handler(StoreError)
+async def graph_unavailable(_request: Request, _exc: StoreError) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": "IndentiaDB unavailable"})
+
+
 if settings.elastic_apm_enabled:
     try:
-        from elasticapm.contrib.starlette import ElasticAPM
         from elasticapm.base import Client
-        
-        apm_client = Client({
-            'SERVICE_NAME': settings.elastic_apm_service_name,
-            'SERVER_URL': settings.elastic_apm_server_url,
-            'SECRET_TOKEN': settings.elastic_apm_secret_token,
-            'ENVIRONMENT': settings.app_env,
-        })
+        from elasticapm.contrib.starlette import ElasticAPM
+
+        apm_client = Client(
+            {
+                "SERVICE_NAME": settings.elastic_apm_service_name,
+                "SERVER_URL": settings.elastic_apm_server_url,
+                "SECRET_TOKEN": settings.elastic_apm_secret_token,
+                "ENVIRONMENT": settings.app_env,
+            }
+        )
         app.add_middleware(ElasticAPM, client=apm_client)
         logger.info("Elastic APM middleware enabled")
     except ImportError:
@@ -162,40 +172,27 @@ async def health_check() -> dict:
     return {
         "status": "healthy",
         "service": settings.app_name,
-        "version": "0.1.0",
+        "version": VERSION,
     }
 
 
 # Ready check endpoint (includes dependency checks)
 @app.get("/ready", tags=["health"])
-async def ready_check() -> dict:
+async def ready_check(probe: Response) -> dict[str, object]:
     """Readiness check endpoint with dependency verification."""
+    scheduler = getattr(app.state, "scheduler", None)
     checks = {
         "database": False,
-        "redis": False,
+        "scheduler": scheduler is not None and scheduler.healthy,
         "pulsar": False,
     }
 
     # Check database
     try:
-        from app.core.database import async_session_factory
-        from sqlalchemy import text
-
-        async with async_session_factory() as session:
-            await session.execute(text("SELECT 1"))
-            checks["database"] = True
+        await init_db()
+        checks["database"] = True
     except Exception as e:
         logger.warning("Database health check failed", error=str(e))
-
-    # Check Redis
-    try:
-        from app.core.redis import get_redis_context
-
-        async with get_redis_context() as redis:
-            await redis.ping()
-            checks["redis"] = True
-    except Exception as e:
-        logger.warning("Redis health check failed", error=str(e))
 
     # Check Pulsar (basic connectivity)
     try:
@@ -208,6 +205,10 @@ async def ready_check() -> dict:
     except Exception as e:
         logger.warning("Pulsar health check failed", error=str(e))
 
+    # A missing CE database prevents all Console operations. Keep liveness
+    # independent so a temporary outage does not trigger a restart loop.
+    if not checks["database"]:
+        probe.status_code = 503
     all_healthy = all(checks.values())
     status = "ready" if all_healthy else "degraded"
 
@@ -223,7 +224,7 @@ async def root() -> dict:
     """Root endpoint."""
     return {
         "message": "Pulsar Console API",
-        "version": "0.1.0",
+        "version": VERSION,
         "docs": "/docs" if settings.debug else None,
     }
 

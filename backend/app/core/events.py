@@ -1,52 +1,32 @@
-"""Redis Pub/Sub event bus for real-time updates."""
+"""One bounded stream per authenticated WebSocket in the API process."""
 
+import asyncio
 import json
-from typing import Any, Dict, Optional
-from uuid import UUID
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
 
-from app.core.logging import get_logger
-from app.core.redis import get_redis_context
-
-logger = get_logger(__name__)
-
-# Redis channel name for all system events
-EVENTS_CHANNEL = "pulsar_console_events"
 
 class EventBus:
-    """Central event bus for publishing and subscribing to system events."""
+    def __init__(self) -> None:
+        self.subscribers: set[asyncio.Queue[str]] = set()
 
-    async def publish(self, event_type: str, data: Optional[Dict[str, Any]] = None) -> None:
-        """
-        Publish an event to the Redis channel.
-        
-        Args:
-            event_type: The type of event (e.g., 'TENANTS_UPDATED')
-            data: Optional dictionary with additional event data
-        """
-        event = {
-            "type": event_type,
-            "data": data or {},
-        }
-        
+    @asynccontextmanager
+    async def subscribe(self) -> AsyncIterator[asyncio.Queue[str]]:
+        queue: asyncio.Queue[str] = asyncio.Queue(maxsize=128)
+        self.subscribers.add(queue)
         try:
-            async with get_redis_context() as redis:
-                await redis.publish(EVENTS_CHANNEL, json.dumps(event, default=str))
-                logger.debug("Published event", event_type=event_type)
-        except Exception as e:
-            logger.error("Failed to publish event", event_type=event_type, error=str(e))
+            yield queue
+        finally:
+            self.subscribers.discard(queue)
 
-    async def subscribe(self):
-        """
-        Get a Redis pubsub object subscribed to the events channel.
-        
-        Returns:
-            A Redis PubSub object
-        """
-        async with get_redis_context() as redis:
-            pubsub = redis.pubsub()
-            await pubsub.subscribe(EVENTS_CHANNEL)
-            return pubsub
+    async def publish(self, event_type: str, data: dict[str, Any] | None = None) -> None:
+        message = json.dumps({"type": event_type, "data": data or {}}, default=str)
+        for queue in self.subscribers:
+            # Refresh hints are expendable. Never block a request on a slow client.
+            if queue.full():
+                queue.get_nowait()
+            queue.put_nowait(message)
 
-# Global event bus instance
+
 event_bus = EventBus()
-

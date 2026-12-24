@@ -6,6 +6,9 @@ metadata:
     app.kubernetes.io/name: pulsar-console
     app.kubernetes.io/component: config
 data:
+  INDENTIADB_URL: "http://indentiadb:7001"
+  INDENTIADB_NAMESPACE: "pulsar-console"
+
   # Application
   APP_ENV: "production"
   APP_NAME: "pulsar-console"
@@ -16,7 +19,7 @@ data:
   # Server
   HOST: "0.0.0.0"
   PORT: "8000"
-  WORKERS: "2"
+  WORKERS: "1"
 
   # CORS
   CORS_ORIGINS: "*"

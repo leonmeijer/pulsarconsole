@@ -1,9 +1,0 @@
-# Use together with the original project name and the dev or prod Compose file.
-# An external volume must already exist, so a typo cannot initialize an empty DB.
-volumes:
-  postgres_data:
-    name: ${COMPOSE_PROJECT_NAME}_postgres_data_pg19
-    external: true
-  redis_data:
-    name: ${COMPOSE_PROJECT_NAME}_redis8_data
-    external: true

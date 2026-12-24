@@ -1,9 +1,8 @@
 """Environment repository for data access."""
 
-from sqlalchemy import select, update, or_
-from sqlalchemy.ext.asyncio import AsyncSession
 import uuid
 
+from app.core.database import GraphSession
 from app.core.security import decrypt_value, encrypt_value
 from app.models.environment import AuthMode, Environment, OIDCMode, RBACSyncMode
 from app.repositories.base import BaseRepository
@@ -12,34 +11,22 @@ from app.repositories.base import BaseRepository
 class EnvironmentRepository(BaseRepository[Environment]):
     """Repository for environment configuration operations."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: GraphSession) -> None:
         super().__init__(Environment, session)
 
     async def get_by_name(self, name: str) -> Environment | None:
-        """Get environment by name."""
-        result = await self.session.execute(
-            select(Environment).where(Environment.name == name)
-        )
-        return result.scalar_one_or_none()
+        return self.first(name=name)
 
     async def get_all_visible(self, user_id: uuid.UUID | None = None) -> list[Environment]:
-        """Get all environments visible to a user.
-        
-        Visible if is_shared=True OR created_by_id=user_id.
-        """
-        query = select(Environment)
-        if user_id:
-            query = query.where(
-                or_(
-                    Environment.is_shared == True,
-                    Environment.created_by_id == user_id
-                )
-            )
-        else:
-            query = query.where(Environment.is_shared == True)
-        
-        result = await self.session.execute(query.order_by(Environment.created_at.desc()))
-        return list(result.scalars().all())
+        return sorted(
+            [
+                env
+                for env in self.find()
+                if env.is_shared or (user_id is not None and env.created_by_id == user_id)
+            ],
+            key=lambda env: env.created_at,
+            reverse=True,
+        )
 
     async def create_with_encryption(
         self,
@@ -111,7 +98,6 @@ class EnvironmentRepository(BaseRepository[Environment]):
             env.is_shared = is_shared
 
         await self.session.flush()
-        await self.session.refresh(env)
         return env
 
     def get_decrypted_token(self, environment: Environment) -> str | None:
@@ -141,25 +127,11 @@ class EnvironmentRepository(BaseRepository[Environment]):
         return True
 
     async def get_active(self) -> Environment | None:
-        """Get the active environment."""
-        result = await self.session.execute(
-            select(Environment).where(Environment.is_active == True)
-        )
-        return result.scalar_one_or_none()
+        return self.first(is_active=True)
 
     async def set_active(self, name: str) -> Environment | None:
-        """Set an environment as active (deactivates all others)."""
         env = await self.get_by_name(name)
-        if env is None:
-            return None
-
-        # Deactivate all environments
-        await self.session.execute(
-            update(Environment).values(is_active=False)
-        )
-
-        # Activate the specified environment
-        env.is_active = True
-        await self.session.flush()
-        await self.session.refresh(env)
+        if env:
+            for item in self.find():
+                item.is_active = item.id == env.id
         return env
