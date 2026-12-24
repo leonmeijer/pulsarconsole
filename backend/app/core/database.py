@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from typing import Any, Self, TypeVar, cast
 from uuid import UUID, uuid4
 
+from app.config import settings
 from app.core.indentiadb import Conflict, IndentiaDB, StoreError, literal
 from app.models import (
     ApiToken,
@@ -88,11 +89,22 @@ class GraphSession:
     async def __aenter__(self) -> Self:
         try:
             marker = self.store.iri("import")
-            status = await self.store.select(
-                f"SELECT ?state WHERE {{ GRAPH {marker} {{ {marker} <urn:pc:status> ?state }} }}"
-            )
-            if status and status != [{"state": "verified"}]:
-                raise StoreError("Offline import has not been verified")
+            if settings.indentiadb_import_id:
+                imported = await self.store.select(
+                    f"""SELECT ?id WHERE {{ GRAPH {marker} {{
+                        {marker} <urn:pc:status> "verified" ;
+                            <urn:pc:importSource> <{self.store.source}> ;
+                            <urn:pc:importId> ?id
+                    }} }}"""
+                )
+                if imported != [{"id": settings.indentiadb_import_id}]:
+                    raise StoreError("Verified import does not match the selected release")
+            else:
+                status = await self.store.select(
+                    f"SELECT ?state WHERE {{ GRAPH {marker} {{ {marker} <urn:pc:status> ?state }} }}"
+                )
+                if status and status != [{"state": "verified"}]:
+                    raise StoreError("Offline import has not been verified")
             await self.load()
         except BaseException:
             await self.close()

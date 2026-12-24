@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upgrade · Pulsar Console</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e9edf5;background:#101115;font:14px/1.5 system-ui,sans-serif}
+header,section,.row,.actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{padding:16px 5%;border-bottom:1px solid #30333c;background:#17191f;font-size:16px}
+header span,small,p,li,th{color:#acb5c7}header span{font-size:13px;margin-left:auto}
+svg{color:#84b6ff}main{max-width:920px;margin:auto;padding:36px 22px 64px}
+h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.04em;margin:4px 0}
+h2{font-size:17px;margin:0}p{margin:6px 0 16px}
+section,article{background:#191b22;border:1px solid #303440;border-radius:12px;padding:20px;margin-top:18px}
+section div{flex:1;min-width:170px;overflow-wrap:anywhere}small{display:block;font-size:12px;margin-bottom:5px}
+ol{list-style:none;padding:0;display:flex;gap:6px;margin:26px 0 0}
+ol li{flex:1;padding:10px 0;border-top:3px solid #343946;font-size:13px}
+li.done{color:#62dcb7;border-color:#42bd97}li[aria-current]{color:#a6caff;border-color:#8bbaff}
+button{color:#111927;background:#9bc2ff;font:600 14px system-ui;border:1px solid transparent;padding:10px 16px;border-radius:7px;cursor:pointer}
+button:hover{filter:brightness(1.13)}button:disabled{opacity:.55;cursor:default}
+button.secondary{color:#cbddff;border-color:#465165;background:#212632}
+label{display:flex;gap:10px;align-items:flex-start;margin:18px 0;color:#ffdb9c}
+input{width:18px;height:18px;flex:none;accent-color:#91baff}
+#status{margin-left:auto;color:#9cc2ff;font-weight:600}#status.error{color:#ffa297}
+ul{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:7px}
+ul li::before{content:'✓';margin-right:8px;color:#67dfbc}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;border-bottom:1px solid #333744;padding:8px 4px;overflow-wrap:anywhere}th:first-child,td:first-child{text-align:left}
+[hidden]{display:none!important}.actions{margin-top:16px}details{margin-top:20px}summary{cursor:pointer;color:#aecbff}
+#note{overflow-wrap:anywhere}code{color:#c3d8ff}#error{color:#ffada5}
+@media(max-width:540px){section svg{display:none}main{padding:20px 14px}article,section{padding:15px}th,td,ol li{font-size:12px}}
+</style>
+</head>
+<body>
+<header><svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M1 13h6l4-9 6 16 4-9h6"/></svg><strong>Pulsar Console</strong><span>Offline upgrade · v2.2</span></header>
+<main>
+<h1>Move your console to IndentiaDB</h1>
+<p>Inspect the isolated copy of your v1 database before importing. Pulsar messages stay on the broker.</p>
+<ol><li>1. Source</li><li>2. Analyze</li><li>3. Import</li><li>4. Verify</li><li>5. Activate</li></ol>
+<section>
+<div><small>PostgreSQL source</small><strong id="source"></strong><small id="revision"></small></div>
+<svg width="30" height="22" viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 11h26m-8-8 8 8-8 8"/></svg>
+<div><small>IndentiaDB namespace</small><strong id="namespace"></strong><small id="tenant"></small></div>
+</section>
+<article>
+<div class="row"><h2 id="title">Checking snapshot</h2><span id="status" role="status"></span></div>
+<p id="note"></p>
+<p role="alert" id="error"></p>
+<ul id="checks"></ul>
+<label hidden id="ack"><input type="checkbox" id="freeze">I have a separate backup. The v1 writers were stopped and queues drained before this snapshot was taken. I will keep them stopped until cutover.</label>
+<div class="actions">
+<button hidden id="analyze">Analyze snapshot</button>
+<button hidden id="apply" disabled>Import and verify</button>
+<button hidden id="activate">Download Compose override</button>
+<button hidden id="download" class="secondary">Download report</button>
+</div>
+<details hidden id="counts"><summary id="total"></summary><table>
+<thead><tr><th>Table</th><th>Source</th><th>Verified</th></tr></thead><tbody></tbody></table></details>
+</article>
+<p>Keep the original volumes and encryption key. Once v2.2 starts writing or processing jobs, switching back requires reconciliation.</p>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const show = (id, yes) => el(id).hidden = !yes;
+const text = (id, value) => el(id).textContent = value;
+const states = {
+ ready:[1,"Check compatibility","Run a read-only check of the target, records, relationships and encryption key."],
+ analyzing:[1,"Analyzing…","Leave the wizard open."],
+ compatible:[2,"Ready to import","Review the counts. Import will write to the empty target and verify the data before activation."],
+ importing:[3,"Importing and verifying…","Keep the database and migration process running. A large snapshot can take several minutes."],
+ verified:[4,"Verified · ready to activate","Save the override alongside the v2.2 Compose file. Start the API with both files and check /ready, permissions and a saved connection before reopening traffic. The wizard never starts services."],
+ blocked:[1,"Compatibility check blocked","No data was written to IndentiaDB."],
+ failed:[3,"Import stopped","Do not activate this namespace."]
+};
+let report;
+function render(data){
+ report=data;
+ const [step,title,note]=states[data.status];
+ document.querySelectorAll('ol li').forEach((item,i)=>{
+   item.classList.toggle('done',i<step);
+   if(i===step)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');
+ });
+ text('source',({compose:'Docker Compose',volume:'Docker volume',external:'External PostgreSQL',dump:'pg_dump archive'})[data.source]);
+ text('revision','Schema '+data.revision+' · '+data.bytes.toLocaleString()+' bytes staged');
+ text('namespace',data.namespace);text('tenant','Tenant · '+data.tenant);
+ text('title',title);text('status',data.status);text('note',note);text('error',data.error||'');
+ el('status').classList.toggle('error',!!data.error);
+ el('checks').replaceChildren(...data.checks.map(check=>{const li=document.createElement('li');li.textContent=check;return li}));
+ show('analyze',step===1&&data.status==='ready');
+ show('apply',data.status==='compatible');show('ack',data.status==='compatible');
+ show('activate',data.status==='verified');
+ show('download',!['ready','analyzing','importing'].includes(data.status));
+ show('counts',!!data.verifiedCounts||data.status==='compatible'||data.pendingDeliveries>0);
+ const rows=Object.entries(data.counts);
+ text('total',rows.reduce((n,[,v])=>n+v,0).toLocaleString()+' records across '+rows.length+' tables');
+ const body=document.querySelector('tbody');body.replaceChildren();
+ for(const [name,count] of rows){
+   const tr=body.insertRow();
+   for(const value of [name,count.toLocaleString(),data.verifiedCounts?.[name].toLocaleString()??'—'])tr.insertCell().textContent=value;
+ }
+}
+async function request(action){
+ try{
+   if(action)render({...report,status:action==='import'?'importing':'analyzing'});
+   const response=await fetch(action?'/run/'+action:'/report',action?{method:'POST',headers:{'X-Confirm-Offline':el('freeze').checked?'yes':'no'}}:{});
+   if(!response.ok)throw Error();
+   const data=await response.json();render(data);
+   if(['analyzing','importing'].includes(data.status))setTimeout(()=>request(),1800);
+ }catch{text('error','Could not confirm the result. Reload to check the current status before retrying.')}
+}
+function download(name,data){
+ const a=document.createElement('a');a.download=name;
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+el('freeze').onchange=()=>el('apply').disabled=!el('freeze').checked;
+el('analyze').onclick=()=>request('analyze');el('apply').onclick=()=>request('import');
+el('activate').onclick=()=>download('compose.imported.json',report.activation);
+el('download').onclick=()=>download('migration-report.json',report);
+request();
+</script>
+</body>
+</html>

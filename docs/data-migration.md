@@ -1,106 +1,119 @@
-# Migrate existing Pulsar Console data
+# Upgrade Pulsar Console 1.x to 2.2
 
-V2.2 stores Console data and background jobs in IndentiaDB Community Edition. For upgrades from v2.0 use the [storage guide](indentiadb.md). The upgrade is offline. PostgreSQL runs only as an isolated import source.
+The offline importer copies Console data from PostgreSQL into a **fresh IndentiaDB Community Edition namespace**. It leaves Pulsar messages on the broker. You choose when to start v2.2. Keep the v1 database and backups available for rollback.
 
-For the stock PostgreSQL 16 and Redis 7 installation, use all steps below. If you have already upgraded to PostgreSQL 19 and Redis 8 with the v1 volume override, skip the staging script and go to **Import into CE** after stopping all writers and backing up the volumes. If your source already runs schema `008_notification_channels` on a different volume, use an isolated copy of that container for the import, and select the correct Redis volume when switching over. A fresh installation can use the normal quick start. For an external database, a shared PostgreSQL cluster, custom roles, tablespaces or custom Redis persistence, use the database operator's migration procedure.
+Already running on IndentiaDB? Follow the [v2 storage and scheduler upgrade](indentiadb.md#execution-and-recovery). Fresh installations can use the [quick start](../README.md).
 
-## Prepare a maintenance window
+| Where is the v1 database? | Source option | What happens |
+| --- | --- | --- |
+| Bundled with Compose | `--compose pulsarconsole` | Copies the stopped PostgreSQL volume read-only and starts the copy. |
+| Renamed or previously staged Docker volume | `--volume myproject_postgres_data_pg19` | Uses the specified stopped volume. |
+| Central, shared or managed PostgreSQL | `--external` | Reads only the Console tables using a dedicated database account. PostgreSQL stays online. |
+| Trusted backup from your DBA | `--dump /secure/console.dump` | Reads a PostgreSQL custom-format archive without a live source connection. |
 
-- Identify the original Compose project name with `docker compose ls -a` and check `docker volume ls`. The two source volumes must be named `<project>_postgres_data` and `<project>_redis_data`. The example uses `pulsarconsole`. Substitute your actual project name throughout.
-- Keep the previous checkout, images, independent backups and BWS entries available. Preserve `ENCRYPTION_KEY` to read stored connection and channel credentials. For production, keep `POSTGRES_PASSWORD` and the other application secrets in BWS.
-- Reserve space for a temporary PostgreSQL 16 copy, both new volumes, a logical dump, Redis archive and temporary sort files. The backups contain sensitive data. Use a protected, encrypted filesystem for `BACKUP_ROOT` (defaults to `~/.local/share/pulsarconsole/backups`).
-- Block user traffic, pause scheduled jobs, drain running workers and stop all writers, including any locally started processes. Stop the old stack cleanly with its original Compose file. Keep the volumes. Do not start version 19 on the original database volume.
+## 1. Prepare the upgrade
 
-## Run the migration
+1. Rehearse on an isolated copy. Keep the previous checkout, Compose project name, images, database backup, Redis backup and BWS entries. Test that you can restore them. **Never run `docker compose down -v` during an upgrade.**
+2. Keep the original `ENCRYPTION_KEY` for saved credentials, along with `SECRET_KEY`, `JWT_SECRET_KEY` and your OIDC settings. Inject secrets through Bitwarden Secrets Manager. Only `bws://<SECRET_ID>` references belong in local `.env` files. The browser never asks for passwords.
+3. Use a trusted host with Bash, a local Docker daemon, Compose and the BWS CLI. Reserve protected space for the source copy, dump, PostgreSQL staging database, sort files and JSON snapshot. Use encrypted storage for Docker and `TMPDIR`. Keep reports outside version control. The importer holds the control graph and latest measurement series in memory.
+4. For the final run, close user traffic, stop v1 scheduling and producers, drain delayed, queued and in-flight work, then stop Console writers, including workers. Reconcile pending notifications before capturing the snapshot. Redis queue contents do not transfer. Keep writers stopped until the switch. For a bundled database, stop it cleanly using the original Compose file. Leave a shared PostgreSQL server running.
 
-Run commands from the repository root with Bash, Docker and the BWS CLI. Stop the old installation from its original checkout first. Run the scripts from v2. They build the offline image in `migration/pg19` by default. To use a prebuilt copy of that image, set `MIGRATION_IMAGE`. The optional image overrides are `PG16_IMAGE`, `PG19_IMAGE`, `REDIS8_IMAGE` and `PYTHON_IMAGE`.
-
-### Development
-
-The previous development stack uses Redis snapshots and the default development database password.
-
-```bash
-export COMPOSE_PROJECT_NAME=pulsarconsole
-bws run -- migration/migrate-data.sh --dev "$COMPOSE_PROJECT_NAME"
-```
-
-### Production
-
-The production configuration uses Redis append-only persistence. If you used the optional nginx profile, stop that profile too. Set `VERSION` to a published application release containing the new Compose changes before bringing services back up.
+Run the remaining commands from the **v2.2 checkout**. Build the migration image once, or set `MIGRATOR_IMAGE` to a matching published `ghcr.io/leonmeijer/pulsarconsole-migrate` release if available. Image overrides include `PG16_IMAGE`, `PG19_IMAGE` and `PYTHON_IMAGE`.
 
 ```bash
-export COMPOSE_PROJECT_NAME=pulsarconsole
-bws run -- migration/migrate-data.sh --prod "$COMPOSE_PROJECT_NAME"
+bws run -- migration/build.sh
 ```
 
-## Verify the staged volumes
-
-Wait for the script to exit successfully and print both verified target names. Source volumes are mounted read-only. The script starts PostgreSQL 16 on a temporary copy, exports `pulsar_console` and restores the dump in a transaction on PostgreSQL 19. It compares SHA-256 digests of the sorted rows of every public table and sequence state before running `alembic upgrade head` and `alembic current --check-heads`. It restores the Redis archive into a new volume, compares the files and starts Redis 8 to verify loading. No migration container publishes a port.
-
-The printed backup directory contains `console.dump`, `source.sha256`, `restored.sha256` and `redis.tar`. Keep it outside version control. The digest files describe database contents before schema changes. The new volumes are `<project>_postgres_data_pg19` and `<project>_redis8_data`.
-
-Keep the staged Redis volume offline for legacy recovery only. Drain all old deliveries before the upgrade. The v2.2 API does not import pending legacy queue messages. Use the original Compose project name with the development or production Compose file alone.
-
-## Import into CE
-
-Use Python 3.15 and uv. Start only the isolated PostgreSQL copy and the empty CE service. In production, set `COMPOSE_FILE=docker-compose.prod.yml`, supply the v2 image tag, the protected `INDENTIADB_URL` and the matching `INDENTIADB_TOKEN` through BWS. Omit the local `up -d --wait indentiadb` line in production. The importer runs on the host. The default local URL is http://127.0.0.1:7001.
+For a local CE target, start only storage under a **separate** Compose project. Keep the same project name for activation.
 
 ```bash
-export COMPOSE_PROJECT_NAME=pulsarconsole
-base=docker-compose.yml  # use docker-compose.prod.yml for production
-export COMPOSE_FILE=$base
-bws run -- docker compose up -d --wait indentiadb
-bws run -- docker compose -f "$base" -f migration/compose.source.yml --profile migration up -d --wait postgres
-source_id=$(bws run -- docker compose -f "$base" -f migration/compose.source.yml --profile migration ps -q postgres)
-test -n "$source_id" && (
-  cd backend &&
-  bws run -- uv run --locked python ../migration/import_v1.py "$source_id" --namespace console-import-01
-)
+export COMPOSE_PROJECT_NAME=console22
+bws run -- docker compose -f docker-compose.yml up -d --wait indentiadb
+export CE_NETWORK="${COMPOSE_PROJECT_NAME}_storage"
+export INDENTIADB_URL=http://indentiadb:7001
 ```
 
-The importer reads the 17 application tables in a read-only repeatable-read transaction using `psql` inside the source container. It requires the final v1 schema and a fresh namespace distinct from the currently configured one. It verifies configuration records, audit counts and measurement batches before marking the import verified. Compare the printed counts against the backup. A failure leaves the namespace offline. Use a new name for a retry. The process needs memory for the control graph and the latest measurements for each series.
+For production, skip the local storage commands. Supply the protected HTTPS `INDENTIADB_URL` and `INDENTIADB_TOKEN` through BWS. The endpoint must be reachable from both the migration container and the API. Set `CE_NETWORK` if a specific Docker network is required. Keep the target offline to other writers. [Review CE isolation and backup requirements](indentiadb.md#operating-the-service).
 
-## Switch over
+Choose a new lowercase namespace of up to 64 characters using letters, digits and internal hyphens. The tenant slug defaults to the new namespace. If you supply `INDENTIA_TENANT_SLUG` and `IRI_BASE`, the corresponding Pulsar Console graph must also be empty. Use a separate CE instance for rehearsals with a fixed registered slug.
 
-Continue only after a successful import and review of the counts. Stop the PostgreSQL copy, set the verified namespace for every v2 process and persist the same choice in the deployment configuration. If BWS provides this setting, update it there before starting the services. Retain the old encryption and signing keys. Keep the migration profile disabled during normal operation.
+## 2. Choose one source
+
+### Bundled PostgreSQL
+
+Use the **v1** project name. The launcher recognizes `<project>_postgres_data` (stock PostgreSQL 16) and `<project>_postgres_data_pg19` (staged PostgreSQL 19). If both exist, select the authoritative volume explicitly with `--volume`. The volume path requires the stock `pulsar` role, `pulsar_console` database and no external tablespaces. Use the external or archive route for other setups.
 
 ```bash
-bws run -- docker compose -f "$base" -f migration/compose.source.yml --profile migration stop postgres
-export INDENTIADB_NAMESPACE=console-import-01
+bws run -- migration/console-migrate serve --compose pulsarconsole --namespace console-import-01
 ```
 
-For development on macOS or Linux, use the following commands. Include `--profile standalone` if you also run the bundled Pulsar broker.
+### Central PostgreSQL
+
+Ask the DBA for a login with `CONNECT` on the Console database, `USAGE` on `public` and full-row `SELECT` on `public.alembic_version` and the [Console tables](../migration/import_v1.py) present in that revision. No schema changes or database ownership are required. The PostgreSQL 19 client runs a read-only, table-filtered dump. Set `PGPASSWORD` in BWS. Use a hostname reachable from Docker, optionally setting `PG_SOURCE_NETWORK`. The default TLS mode is `verify-full`. Supply an absolute CA bundle path.
 
 ```bash
-export COMPOSE_FILE=docker-compose.yml
-bws run -- docker compose --profile full up -d --build
-bws run -- docker compose --profile full ps -a
-curl --fail http://localhost:8001/ready
+export PGHOST=postgres.example.org PGPORT=5432
+export PGDATABASE=console_prod PGUSER=console_reader
+export PGSSLMODE=verify-full PGSSLROOTCERT=/secure/postgres-ca.pem
+bws run -- migration/console-migrate serve --external --namespace console-import-01
 ```
 
-For production on Linux, use the production file.
+### DBA-provided archive
+
+Use a trusted `pg_dump -Fc` archive captured **after** draining writers, with data for all Console tables and `public.alembic_version`. Request a filtered archive if other applications share the database. Plain SQL, physical backups and custom schema names are unsupported.
 
 ```bash
-export COMPOSE_FILE=docker-compose.prod.yml
-bws run -- docker compose up -d
-bws run -- docker compose ps -a
-curl --fail http://localhost:8000/ready
+bws run -- migration/console-migrate serve --dump /secure/console.dump --namespace console-import-01
 ```
 
-Check that all three readiness checks are true, inspect existing environments, permissions, history and notifications, and test a saved broker connection. Check scheduler health and task processing before reopening traffic. Scheduled tasks can write as soon as the API starts.
+## 3. Analyze, import and verify
 
-## Failure and rollback
+Open [the local wizard](http://127.0.0.1:8791) on the Docker host. You can set `MIGRATION_PORT` before launch. The launcher stages the snapshot **before** opening the wizard. Restart it with a new snapshot if writers were active. The web container receives a read-only snapshot and CE settings. It has no Docker socket or PostgreSQL credentials.
 
-On error, keep traffic closed. The script refuses to overwrite an existing target. Treat any target from an unsuccessful run as incomplete. Inspect the error, retain the backups and move incomplete data aside under your normal recovery procedure before retrying. Never delete the source volumes.
+- Click **Analyze snapshot**. The launcher restores table data into a disposable PostgreSQL instance without external networking. It reconstructs the recorded v1 schema from the bundled Alembic chain (`001` through `008_notification_channels`) and upgrades only that copy. The analysis checks the target, snapshot totals, field types, encrypted values, references, access graph and pending deliveries without writing to CE.
+- Compare counts with your backup. Confirm the backup and writer freeze, then choose **Import and verify**. Verification reads back control data, audit events and measurement batches, then opens a new session using the import ID.
+- When the result is **Verified**, download `migration-report.json` and `compose.imported.json` into a protected directory. Stop the wizard with Ctrl+C. The override contains the target namespace, tenant, IRI base and import ID. It contains no database credentials.
 
-Before new writes, roll back by stopping the upgraded stack, unsetting `COMPOSE_FILE` and starting the previous release with its original Compose file, project name, PostgreSQL 16 and Redis 7 volumes. If the new stack has accepted writes or consumed tasks, freeze both sides and reconcile the changes first. Reverting directly can lose new data or replay tasks.
-
-## Rehearse on isolated fixtures
-
-These tests require Docker, Bash and jq. Set `TEST_INDENTIADB_URL` to a disposable CE service and install uv to include the final CE import. Each run creates a separate namespace that remains on that test instance. They create temporary projects, exercise both old and new database versions, restart each volume and verify a rollback. They do not use the installation's data.
+For automation, substitute any source above. Each CLI invocation captures its own snapshot. Import repeats the checks. The following example uses the same offline archive for both steps.
 
 ```bash
-export TEST_INDENTIADB_URL=http://127.0.0.1:7001
-bws run -- migration/test-data-migration.sh --dev
-bws run -- migration/test-data-migration.sh --prod
+set -e
+umask 077
+bws run -- migration/console-migrate analyze --dump /secure/console.dump --namespace console-import-01
+bws run -- migration/console-migrate import --dump /secure/console.dump --namespace console-import-01 \
+  --confirm-offline > /secure/migration-report.json
+jq -e 'select(.status == "verified" and .counts == .verifiedCounts) | .activation' \
+  /secure/migration-report.json > /secure/compose.imported.json
 ```
+
+A blocked check or failed import returns a nonzero exit code. Staging failures appear on stderr before a report is available. If an import is interrupted or fails verification, keep the target offline. Investigate the cause and retry with a fresh namespace and unused tenant graph. The importer never merges into an occupied target.
+
+## 4. Activate deliberately
+
+Review the report and use the downloaded override on **every** subsequent deployment. Keep one API process. The API checks the supplied import ID against the verified marker and tenant graph. Retain the same CE endpoint and keys. Scheduled jobs can start writing as soon as the API starts.
+
+For local Compose, configure `PULSAR_ADMIN_URL` to reach your existing broker. The optional standalone profile in a new project would create a new broker volume.
+
+```bash
+bws run -- docker compose -f docker-compose.yml -f /secure/compose.imported.json --profile full up -d --build
+bws run -- curl --fail http://127.0.0.1:8001/ready
+```
+
+For production, set `VERSION` to a published v2.2 build containing the import guard and supply the [production settings](../docker-compose.prod.yml).
+
+```bash
+bws run -- docker compose -f docker-compose.prod.yml -f /secure/compose.imported.json up -d
+bws run -- curl --fail http://127.0.0.1:8000/ready
+```
+
+Check database, scheduler and Pulsar readiness. Sign in, verify roles and environment access, test a saved broker connection and inspect audit history, metrics and notification state before reopening traffic.
+
+## Rollback
+
+Before any v2.2 writes, stop the new API and restart v1 from its original checkout, project, PostgreSQL connection or volumes, Redis and BWS settings. If v2.2 has processed jobs or accepted writes, freeze both sides and reconcile changes and delivery outcomes first. A direct switch back can lose updates or replay notifications. Keep backups until the rollback window closes.
+
+## Rehearsal and legacy tooling
+
+With the migration image built and `INDENTIADB_URL` pointing to disposable CE storage reachable from Docker, run `bws run -- migration/test-wizard.sh`. This creates synthetic databases, exercises all three routes, checks the override and reopens the original volume. The test namespaces remain on the disposable CE instance.
+
+The older `migration/migrate-data.sh --dev` and `--prod` helpers are optional for operators who also need staged PostgreSQL 19 and Redis 8 volumes for a legacy installation. They require the original Compose project name as a second argument. Keep their backups protected and use `--volume` to select the staged PostgreSQL copy if needed. The v2.2 runtime uses neither PostgreSQL nor Redis.

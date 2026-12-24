@@ -31,7 +31,7 @@ jobs:
         options: >-
           --health-cmd "curl -fsS http://127.0.0.1:7001/ready"
           --health-interval 5s --health-timeout 5s --health-retries 20
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       matrix:
         mode: [dev, prod]
@@ -41,5 +41,12 @@ jobs:
         with:
           version: 0.14.0
           python-version: '3.15'
-      - run: shellcheck migration/{migrate-data,test-data-migration}.sh
+      - run: shellcheck migration/*.sh migration/console-migrate
       - run: migration/test-data-migration.sh --${{ matrix.mode }}
+      - name: Rehearse external, archive and Compose imports
+        if: matrix.mode == 'prod'
+        env:
+          INDENTIADB_URL: http://host.docker.internal:7001
+        run: |
+          migration/build.sh
+          migration/test-wizard.sh

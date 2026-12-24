@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     # IndentiaDB Community Edition
     indentiadb_url: str = "http://127.0.0.1:7001"
     indentiadb_token: str | None = Field(default=None, repr=False)
+    indentiadb_import_id: str | None = Field(default=None, pattern=r"^[a-f0-9-]{36}$")
     indentiadb_namespace: str = Field(default="pulsar-console", pattern=r"^[a-zA-Z0-9_-]{1,64}$")
     iri_base: str = Field(default="https://id.indentia.ai/",pattern=r"^https://[a-z0-9.-]+/(?:[a-z0-9-]+/)*$")
     indentia_tenant_slug: str | None = None
