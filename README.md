@@ -19,9 +19,41 @@ Find a growing backlog, open the affected topic and inspect messages without con
 
 Unlike the basic Pulsar Manager, Pulsar Console offers a modern dark-themed UI, real-time updates, global search, and enterprise features like OIDC authentication and granular RBAC.
 
-## Ontology in v2.2
+## What changed in v2.2
 
-The [Pulsar ontology guide](docs/ontology.md) covers the LinkML sources, compiled OWL, SHACL validation, graph names and runnable SPARQL queries. New measurements use typed RDF values. The Console stores explicit access grants separately from its private operational state.
+**Pulsar Console v2.2 runs on IndentiaDB Community Edition (CE) without PostgreSQL, Redis or Celery.** It adds an operational knowledge graph that connects Pulsar resources, measurements and Console permissions. Messages and payloads stay in Apache Pulsar.
+
+| Version | Console storage | Background work |
+|---|---|---|
+| v1 | PostgreSQL | Redis, Celery workers and Beat |
+| v2.0 | IndentiaDB CE | Redis, Celery workers and Beat |
+| v2.1 | IndentiaDB CE | In-process scheduler with durable jobs in CE |
+| v2.2 | IndentiaDB CE with typed RDF measurements and a versioned ontology | Same scheduler and durable jobs as v2.1 |
+
+### Explore the operational knowledge graph
+
+Open **Workspace → Knowledge Graph** at `/knowledge-graph` as a **global administrator**. Both views span all Pulsar tenants in the active environment.
+
+- **Topology** — Search for a topic, inspect its backlog and message rates, then follow **Hosted by** to the broker or **Namespace** to related topics. Choose **Open topic** to inspect live Pulsar details. Producer, consumer and schema links appear when Pulsar reports them.
+- **Access** — Follow a user to a role, a permission and its resource scope. This view shows explicit grants. The authorization service still determines effective access.
+
+The page refreshes every 30 seconds. **Observed** shows the time of the latest published topic snapshot. With the default settings, the first broker collection runs after one minute.
+
+The [read-only graph API](docs/ontology.md#explore-the-current-graph) returns JSON at `GET /api/v1/knowledge-graph?view=topology` and `GET /api/v1/knowledge-graph?view=access`. It flags partial results with `truncated: true` when a request exceeds 50,000 triples.
+
+### How the ontology works
+
+The [LinkML domain model](backend/app/ontology/pulsar.yaml) defines classes and relationships. The [Console profile](backend/app/ontology/console.yaml) specifies required fields and link checks. The build tools generate [OWL definitions](backend/app/ontology/pulsar.ttl) and [SHACL constraints](backend/app/ontology/shapes.ttl). At startup the API verifies the bundled files against the [version lock](backend/app/ontology/ontology.lock.json) and loads them into shared named graphs.
+
+Each new measurement has its own RDF identifier. Rates, counts and timestamps are typed values, so SPARQL can filter them directly. The Console validates each snapshot before publishing it. Private control, audit and job records retain their existing encoding, including JSON literals.
+
+The installation tenant slug identifies the owner of the [named graphs](docs/ontology.md#named-graphs). One installation can monitor multiple Apache Pulsar tenants. Keep the CE endpoint private and use separate CE instances for separate trust boundaries. See the [SPARQL examples](docs/ontology.md#query-published-data) for queries over published measurements and grants.
+
+### What replaced Redis and Celery
+
+Run **one API process per namespace**. Its asyncio scheduler collects metrics and delivers notifications. CE persists job schedules, leases and retries across restarts. The bounded cache, session rate limits and WebSocket event queues live in API memory and reset on restart.
+
+The dashboard checks **Pulsar**, **IndentiaDB** and **Scheduler**. If it still shows Redis, check the API version at `/health` and the dependency checks at `/ready`. Confirm that the frontend and API are from the same release. See [storage and recovery](docs/indentiadb.md#execution-and-recovery) for delivery guarantees and deployment limits.
 
 ## Key Features
 
@@ -129,9 +161,9 @@ Use Node.js 26 LTS, Python 3.15, uv, Docker Compose v2.24 or newer and the Bitwa
 
 ### Upgrading an existing installation
 
-For v2.1, back up CE and follow the [measurement upgrade](docs/ontology.md#upgrade-from-v20-or-v21). Existing snapshots remain readable during the transition.
+For v2.1, back up CE and keep the same namespace and encryption key. The API reads legacy snapshots until a series has a typed batch. To convert historical JSON measurements, follow the [optional offline conversion](docs/ontology.md#upgrade-from-v20-or-v21).
 
-For v2.0, drain the old task queue and stop all old writers before starting v2.2 with the same CE volume, namespace and encryption key. Retain the old volumes for rollback. Remove the old Compose volume override. The [storage guide](docs/indentiadb.md) covers restart behavior and delivery guarantees.
+For v2.0, stop Beat, drain queued and in-flight work, then stop all old writers. **Jobs held only in Redis cannot be imported.** Back up CE and retain the old volumes for rollback. Remove the old Compose volume override. Start v2.2 with the same CE volume, namespace and encryption key. The [storage guide](docs/indentiadb.md) covers restart behavior and delivery guarantees.
 
 For v1, follow the [offline migration guide](docs/data-migration.md) and verify the imported data before switching namespaces. Never use `down -v` as an upgrade step.
 
@@ -156,7 +188,7 @@ The backend defaults to the local CE endpoint at http://127.0.0.1:7001. The firs
 bws run -- docker compose --profile standalone --profile full up -d --build
 ```
 
-Open http://localhost:3000. The API is on http://localhost:8001. Check `/ready` for database, scheduler and Pulsar health. For an external broker omit `--profile standalone` and point `PULSAR_ADMIN_URL` at a host reachable from the containers. Auto-provisioning only runs for an empty environment list. To add a connection later, open **Environment → Add Environment**, enter the admin URL and credentials, then use **Test** and **Create**.
+Open the [dashboard](http://localhost:3000/dashboard) or [knowledge graph](http://localhost:3000/knowledge-graph). The API is on http://localhost:8001. Check [readiness](http://localhost:8001/ready) for database, scheduler and Pulsar health. For an external broker omit `--profile standalone` and point `PULSAR_ADMIN_URL` at a host reachable from the containers. Auto-provisioning only runs for an empty environment list. To add a connection later, open **Environment → Add Environment**, enter the admin URL and credentials, then use **Test** and **Create**.
 
 ### Checks and toolchain
 
@@ -530,6 +562,9 @@ curl -H "Authorization: Bearer <token>" \
 | `IRI_BASE` | Instance IRI base, including any realm and trailing slash | `https://id.indentia.ai/` |
 | `INDENTIADB_TOKEN` | Bearer token from BWS for the protected endpoint | — |
 | `INDENTIADB_TIMEOUT` | HTTP timeout in seconds | `30` |
+| `STATS_COLLECTION_INTERVAL` | Topic and subscription collection interval in seconds | `30` |
+| `BROKER_STATS_INTERVAL` | Broker collection interval in seconds | `60` |
+| `AGGREGATION_INTERVAL` | Tenant and namespace aggregation interval in seconds | `30` |
 | `WORKERS` | Single API process including the scheduler | `1` |
 | `JWT_SECRET_KEY` | JWT signing key | — |
 | `OIDC_ENABLED` | Enable OIDC authentication | `false` |
@@ -560,6 +595,7 @@ See `backend/.env.example` for the complete list.
 ### Backend
 - Python 3.15 with FastAPI
 - IndentiaDB Community Edition via asynchronous SPARQL queries and updates
+- LinkML, OWL and SHACL with RDFLib and pySHACL
 - Bounded in-process cache and session rate limits
 - Asyncio jobs with persistent IndentiaDB CE scheduling and retries
 
@@ -579,6 +615,7 @@ pulsarconsole/
 │   │   ├── services/     # Business logic
 │   │   ├── repositories/ # Data access layer
 │   │   ├── models/       # Database models
+│   │   ├── ontology/     # LinkML, OWL, SHACL, release lock and measurement conversion
 │   │   ├── middleware/   # Auth & RBAC middleware
 │   │   └── worker/       # Asyncio jobs
 │   └── tests/             # API and CE integration tests
