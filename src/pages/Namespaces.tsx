@@ -1,24 +1,24 @@
 import { motion } from "framer-motion";
-import { Plus, RefreshCcw, FolderOpen, ArrowRight, Trash2, ArrowLeft, Settings, Clock, Shield, Star } from "lucide-react";
+import { Plus, RefreshCcw, Settings, Clock, Shield } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useNamespaces, useCreateNamespace, useDeleteNamespace } from "@/api/hooks";
 import type { Namespace, NamespacePolicies } from "@/api/types";
 import { NamespacePolicyEditor } from "@/components/shared";
-import { useFavorites } from "@/context/FavoritesContext";
+import DeleteResource from "@/components/shared/DeleteResource";
+import ResourceExplorer from "@/components/shared/ResourceExplorer";
 import { PermissionGate } from "@/components/auth";
 import { formatBytes } from "@/lib/format";
 
 export default function NamespacesPage() {
     const { tenant } = useParams<{ tenant: string }>();
-    const { data: namespaces, isLoading, refetch } = useNamespaces(tenant!);
+    const { data: namespaces, isLoading, isError, refetch } = useNamespaces(tenant!);
     const createNamespace = useCreateNamespace(tenant!);
     const deleteNamespace = useDeleteNamespace(tenant!);
     const [showCreate, setShowCreate] = useState(false);
     const [newNamespaceName, setNewNamespaceName] = useState("");
     const [editingNamespace, setEditingNamespace] = useState<Namespace | null>(null);
-    const { isFavorite, toggleFavorite } = useFavorites();
     const inputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -46,19 +46,12 @@ export default function NamespacesPage() {
     };
 
     const handleDelete = async (name: string) => {
-        if (!confirm(`Are you sure you want to delete namespace '${name}'?`)) return;
         try {
             await deleteNamespace.mutateAsync(name);
             toast.success(`Namespace '${name}' deleted`);
         } catch {
             toast.error("Failed to delete namespace. It may have topics.");
         }
-    };
-
-    const formatRate = (rate: number) => {
-        if (rate >= 1000000) return `${(rate / 1000000).toFixed(1)}M/s`;
-        if (rate >= 1000) return `${(rate / 1000).toFixed(1)}K/s`;
-        return `${rate.toFixed(1)}/s`;
     };
 
 
@@ -80,20 +73,13 @@ export default function NamespacesPage() {
         <div className="space-y-8">
             <div className="flex items-center justify-between">
                 <div>
-                    <div className="flex items-center gap-2 text-muted-foreground mb-2">
-                        <Link to="/tenants" className="hover:text-primary flex items-center gap-1">
-                            <ArrowLeft size={16} />
-                            Tenants
-                        </Link>
-                        <span>/</span>
-                        <span className="text-foreground">{tenant}</span>
-                    </div>
                     <h1 className="text-3xl font-bold">Namespaces</h1>
                     <p className="text-muted-foreground mt-1">Manage namespaces in tenant {tenant}.</p>
                 </div>
                 <div className="flex gap-3">
                     <button
                         onClick={() => refetch()}
+                        aria-label="Refresh now"
                         className="p-3 glass rounded-xl hover:bg-white/10 transition-all active:scale-95"
                     >
                         <RefreshCcw size={20} className={isLoading ? "animate-spin" : ""} />
@@ -147,133 +133,37 @@ export default function NamespacesPage() {
                 </motion.div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {isLoading ? (
-                    Array.from({ length: 3 }).map((_, i) => (
-                        <div key={i} className="glass h-48 rounded-2xl animate-pulse" />
-                    ))
-                ) : namespaces?.length === 0 ? (
-                    <div className="col-span-full text-center py-12 text-muted-foreground">
-                        No namespaces found. Create one to get started.
-                    </div>
-                ) : (
-                    namespaces?.map((ns, index) => (
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: index * 0.05 }}
-                            key={ns.full_name}
-                            className="glass p-6 rounded-2xl group hover:border-primary/50 transition-all duration-300 relative overflow-hidden"
-                        >
-                            <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl" />
-
-                            <div className="flex items-start justify-between relative">
-                                <div className="p-3 bg-primary/10 rounded-xl">
-                                    <FolderOpen size={24} className="text-primary" />
-                                </div>
-                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <button
-                                        onClick={() => toggleFavorite({
-                                            type: 'namespace',
-                                            name: ns.namespace,
-                                            path: `/tenants/${tenant}/namespaces/${ns.namespace}/topics`,
-                                            tenant: tenant,
-                                        })}
-                                        className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-                                        title={isFavorite('namespace', ns.namespace, tenant) ? "Remove from favorites" : "Add to favorites"}
-                                    >
-                                        <Star
-                                            size={18}
-                                            className={isFavorite('namespace', ns.namespace, tenant) ? "text-yellow-500" : "text-muted-foreground hover:text-yellow-500"}
-                                            fill={isFavorite('namespace', ns.namespace, tenant) ? "currentColor" : "none"}
-                                        />
-                                    </button>
-                                    <PermissionGate action="admin" resourceLevel="namespace" resourcePath={`${tenant}/${ns.namespace}`}>
-                                        <button
-                                            onClick={() => setEditingNamespace(ns)}
-                                            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-                                            title="Edit Policies"
-                                        >
-                                            <Settings size={18} className="text-muted-foreground hover:text-primary" />
-                                        </button>
-                                    </PermissionGate>
-                                    <PermissionGate action="write" resourceLevel="namespace" resourcePath={`${tenant}/${ns.namespace}`}>
-                                        <button
-                                            onClick={() => handleDelete(ns.namespace)}
-                                            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-                                            title="Delete"
-                                        >
-                                            <Trash2 size={18} className="text-muted-foreground hover:text-red-400" />
-                                        </button>
-                                    </PermissionGate>
-                                </div>
-                            </div>
-
-                            <div className="mt-6">
-                                <Link
-                                    to={`/tenants/${tenant}/namespaces/${ns.namespace}/topics`}
-                                    className="text-xl font-bold hover:text-primary transition-colors block"
-                                >
-                                    {ns.namespace}
-                                </Link>
-                                <div className="flex items-center gap-2 text-muted-foreground text-sm mt-1">
-                                    <span>{ns.topic_count} Topics</span>
-                                    <span>•</span>
-                                    <span>Storage: {formatBytes(ns.total_storage_size)}</span>
-                                </div>
-                            </div>
-
-                            {/* Policy Summary */}
-                            {hasPolicies(ns.policies) && (
-                                <div className="mt-3 flex flex-wrap gap-2">
-                                    {ns.policies.retention_time_minutes && (
-                                        <span className="flex items-center gap-1 px-2 py-1 bg-blue-500/10 text-blue-400 text-xs rounded">
-                                            <Clock size={10} />
-                                            Retention: {formatMinutes(ns.policies.retention_time_minutes)}
-                                        </span>
-                                    )}
-                                    {ns.policies.message_ttl_seconds && (
-                                        <span className="flex items-center gap-1 px-2 py-1 bg-orange-500/10 text-orange-400 text-xs rounded">
-                                            <Clock size={10} />
-                                            TTL: {ns.policies.message_ttl_seconds}s
-                                        </span>
-                                    )}
-                                    {ns.policies.deduplication_enabled && (
-                                        <span className="flex items-center gap-1 px-2 py-1 bg-green-500/10 text-green-400 text-xs rounded">
-                                            <Shield size={10} />
-                                            Dedup
-                                        </span>
-                                    )}
-                                </div>
-                            )}
-
-                            <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-                                <div className="bg-white/5 rounded-lg p-2">
-                                    <div className="text-muted-foreground text-xs">Msg In</div>
-                                    <div className="font-semibold">{formatRate(ns.msg_rate_in)}</div>
-                                </div>
-                                <div className="bg-white/5 rounded-lg p-2">
-                                    <div className="text-muted-foreground text-xs">Msg Out</div>
-                                    <div className="font-semibold">{formatRate(ns.msg_rate_out)}</div>
-                                </div>
-                            </div>
-
-                            <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-4">
-                                <div className="text-xs text-muted-foreground">
-                                    Backlog: {ns.total_backlog.toLocaleString()}
-                                </div>
-                                <Link
-                                    to={`/tenants/${tenant}/namespaces/${ns.namespace}/topics`}
-                                    className="flex items-center gap-1 text-primary text-sm font-semibold hover:underline"
-                                >
-                                    View Topics
-                                    <ArrowRight size={14} />
-                                </Link>
-                            </div>
-                        </motion.div>
-                    ))
-                )}
-            </div>
+            <ResourceExplorer kind="namespace" loading={isLoading} failed={isError} retry={refetch}
+                items={(namespaces ?? []).map(ns => ({
+                    destination: { type: "namespace", name: ns.namespace, tenant, path: `/tenants/${tenant}/namespaces/${ns.namespace}/topics` },
+                    summary: <><span>{ns.topic_count} Topics</span><span>Storage: {formatBytes(ns.total_storage_size)}</span></>,
+                    details: hasPolicies(ns.policies) ? (
+                        <div className="policy-list">
+                            {!!ns.policies.retention_time_minutes && <span><Clock />Retention {formatMinutes(ns.policies.retention_time_minutes)}</span>}
+                            {!!ns.policies.message_ttl_seconds && <span><Clock />TTL {ns.policies.message_ttl_seconds}s</span>}
+                            {ns.policies.deduplication_enabled && <span><Shield />Dedup</span>}
+                        </div>
+                    ) : null,
+                    incoming: ns.msg_rate_in,
+                    outgoing: ns.msg_rate_out,
+                    backlog: ns.total_backlog,
+                    actions: <>
+                        <PermissionGate action="admin" resourceLevel="namespace" resourcePath={`${tenant}/${ns.namespace}`}>
+                            <button
+                                onClick={() => setEditingNamespace(ns)}
+                                className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                                title="Edit Policies"
+                            >
+                                <Settings size={18} className="text-muted-foreground hover:text-primary" />
+                            </button>
+                        </PermissionGate>
+                        <PermissionGate action="write" resourceLevel="namespace" resourcePath={`${tenant}/${ns.namespace}`}>
+                            <DeleteResource kind="namespace" name={ns.namespace} parent={tenant}
+                                onDelete={handleDelete} loading={deleteNamespace.isPending} />
+                        </PermissionGate>
+                    </>,
+                }))}
+            />
 
             {/* Policy Editor Modal */}
             {editingNamespace && (

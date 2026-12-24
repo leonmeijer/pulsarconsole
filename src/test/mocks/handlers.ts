@@ -477,6 +477,14 @@ export const handlers = [
     }),
 
     // Brokers
+    http.get(`${API_BASE}/brokers/health`, () => HttpResponse.json({
+        healthy: true, details: { broker_count: mockBrokers.length, database: true, redis: true },
+    })),
+    http.get(`${API_BASE}/brokers/overview`, () => HttpResponse.json({
+        sampled_at: new Date().toISOString(), subscriptions: 7, consumers: 3,
+        storage_size: 4096, throughput_in: 1536, throughput_out: 500, backlog: 42,
+        largest_backlogs: [{ tenant: 'public', namespace: 'default', topic: 'orders', messages: 42 }],
+    })),
     http.get(`${API_BASE}/brokers`, () => {
         return HttpResponse.json({
             brokers: mockBrokers,

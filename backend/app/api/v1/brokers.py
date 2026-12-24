@@ -3,6 +3,8 @@
 from fastapi import APIRouter, Query
 
 from app.api.deps import BrokerSvc, CurrentApprovedUser
+from app.core.redis import get_redis_context
+from app.repositories.stats import Measurements
 from app.schemas import (
     BrokerConfigResponse,
     BrokerDetailResponse,
@@ -13,6 +15,7 @@ from app.schemas import (
     HealthResponse,
     LeaderBrokerResponse,
 )
+from app.services.dashboard import DashboardSnapshot, dashboard_snapshot
 
 router = APIRouter(prefix="/brokers", tags=["Brokers"])
 
@@ -49,11 +52,26 @@ async def get_leader_broker(_user: CurrentApprovedUser, service: BrokerSvc) -> L
 async def health_check(_user: CurrentApprovedUser, service: BrokerSvc) -> HealthResponse:
     """Perform health check on the Pulsar cluster."""
     data = await service.health_check()
+    try:
+        async with get_redis_context() as redis:
+            cache_ok = bool(await redis.ping())
+    except Exception:
+        cache_ok = False
+
+    # Resolving BrokerSvc already opened and read the CE graph for this request.
     return HealthResponse(
         status=data["status"],
         healthy=data["healthy"],
-        details={"broker_count": data["broker_count"]},
+        details={"broker_count": data["broker_count"], "database": True, "redis": cache_ok},
     )
+
+
+@router.get("/overview")
+async def overview(user: CurrentApprovedUser, service: BrokerSvc) -> DashboardSnapshot | None:
+    """Worker snapshots span all tenants, so only global admins may receive them."""
+    if not user.is_global_admin:
+        return None
+    return await dashboard_snapshot(Measurements(service.session, service.pulsar.environment_id))
 
 
 @router.get("/config/runtime", response_model=BrokerConfigResponse)

@@ -159,7 +159,9 @@ export default function NotificationDropdown() {
         <div className="relative" ref={dropdownRef}>
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="p-2.5 rounded-full hover:bg-white/5 relative group transition-all active:scale-95"
+                className="pc-icon relative group"
+                aria-label="Notifications"
+                aria-expanded={isOpen}
             >
                 <Bell
                     size={20}
@@ -175,7 +177,7 @@ export default function NotificationDropdown() {
             </button>
 
             {isOpen && (
-                <div className="absolute right-0 top-full mt-2 w-96 bg-popover border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50 glass">
+                <div className="pc-notifications absolute right-0 top-full mt-2 w-96 bg-popover border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50 glass">
                     {/* Header */}
                     <div className="p-4 border-b border-white/10 flex items-center justify-between bg-white/5">
                         <div className="flex items-center gap-2">

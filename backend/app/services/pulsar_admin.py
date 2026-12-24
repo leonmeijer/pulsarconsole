@@ -1022,12 +1022,6 @@ class PulsarAdminService:
                 )
 
                 if response.status_code == 200:
-                    # Try to parse as JSON first
-                    try:
-                        content = response.json()
-                    except Exception:
-                        content = response.text
-
                     # Get message metadata from headers
                     msg_data = {
                         "index": i - 1,
@@ -1037,7 +1031,7 @@ class PulsarAdminService:
                         "key": response.headers.get("X-Pulsar-partition-key", ""),
                         "eventTime": response.headers.get("X-Pulsar-event-time", ""),
                         "properties": {},
-                        "payload": content,
+                        "payload": response.content,
                         "redeliveryCount": 0,
                     }
 
@@ -1186,11 +1180,6 @@ class PulsarAdminService:
         )
 
         if response.status_code == 200:
-            try:
-                content = response.json()
-            except Exception:
-                content = response.text
-
             return {
                 "messageId": f"{ledger_id}:{entry_id}",
                 "publishTime": response.headers.get("X-Pulsar-publish-time", ""),
@@ -1198,7 +1187,7 @@ class PulsarAdminService:
                 "key": response.headers.get("X-Pulsar-partition-key", ""),
                 "eventTime": response.headers.get("X-Pulsar-event-time", ""),
                 "properties": {},
-                "payload": content,
+                "payload": response.content,
             }
         elif response.status_code == 404:
             raise NotFoundError("message", f"{ledger_id}:{entry_id}")
@@ -1244,11 +1233,6 @@ class PulsarAdminService:
                 )
 
                 if response.status_code == 200:
-                    try:
-                        content = response.json()
-                    except Exception:
-                        content = response.text
-
                     msg_data = {
                         "index": i,
                         "messageId": response.headers.get("X-Pulsar-Message-Id", f"msg-{i}"),
@@ -1257,7 +1241,7 @@ class PulsarAdminService:
                         "key": response.headers.get("X-Pulsar-partition-key", ""),
                         "eventTime": response.headers.get("X-Pulsar-event-time", ""),
                         "properties": {},
-                        "payload": content,
+                        "payload": response.content,
                         "redeliveryCount": 0,
                     }
                     messages.append(msg_data)

@@ -4,7 +4,7 @@ import { ThemeContext, THEMES, THEME_INFO, type Theme, type Mode } from './Theme
 const STORAGE_KEY = 'pulsar-manager-theme';
 const MODE_KEY = 'pulsar-manager-mode';
 const DEFAULT_THEME: Theme = 'current-dark';
-const DEFAULT_MODE: Mode = 'system';
+const DEFAULT_MODE: Mode = 'dark';
 
 // Cookie helpers
 function setCookie(name: string, value: string, days: number = 365) {
@@ -59,12 +59,14 @@ interface ThemeProviderProps {
   children: ReactNode;
   defaultTheme?: Theme;
   defaultMode?: Mode;
+  hostMode?: "light" | "dark";
 }
 
 export function ThemeProvider({
   children,
   defaultTheme = DEFAULT_THEME,
   defaultMode = DEFAULT_MODE,
+  hostMode,
 }: ThemeProviderProps) {
   const [theme, setThemeState] = useState<Theme>(() => getStoredTheme() || defaultTheme);
   const [mode, setModeState] = useState<Mode>(() => getStoredMode() || defaultMode);
@@ -72,11 +74,12 @@ export function ThemeProvider({
 
   // Bereken de resolved mode (wat daadwerkelijk getoond wordt)
   const resolvedMode = useMemo((): 'light' | 'dark' => {
+    if (hostMode) return hostMode;
     if (mode === 'system') {
       return systemPreference;
     }
     return mode;
-  }, [mode, systemPreference]);
+  }, [mode, systemPreference, hostMode]);
 
   // Bepaal het effectieve thema op basis van mode
   const effectiveTheme = useMemo((): Theme => {

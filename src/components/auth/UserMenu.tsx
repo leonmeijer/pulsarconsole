@@ -45,8 +45,8 @@ export default function UserMenu() {
   // If auth is not required, show simple user icon
   if (!authRequired) {
     return (
-      <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center cursor-pointer hover:shadow-lg hover:shadow-primary/20 transition-all">
-        <User size={20} className="text-white" />
+      <div className="pc-avatar" title="Local user">
+        <User size={17} />
       </div>
     );
   }
@@ -90,11 +90,11 @@ export default function UserMenu() {
           <img
             src={user.avatar_url}
             alt={user.display_name || user.email}
-            className="h-10 w-10 rounded-full object-cover"
+            className="h-8 w-8 rounded-full object-cover"
           />
         ) : (
-          <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-            <span className="text-sm font-bold text-white">{getInitials()}</span>
+          <div className="pc-avatar">
+            <span className="text-sm font-bold">{getInitials()}</span>
           </div>
         )}
         <ChevronDown

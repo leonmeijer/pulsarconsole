@@ -2,7 +2,6 @@ import { motion } from "framer-motion";
 import {
     RefreshCcw,
     Plus,
-    ArrowLeft,
     Users,
     Activity,
     AlertTriangle,
@@ -315,23 +314,10 @@ export default function SubscriptionsPage() {
         <div className="space-y-8">
             <div className="flex items-center justify-between">
                 <div>
-                    <div className="flex items-center gap-3 mb-2">
-                        <Link
-                            to={`/tenants/${tenant}/namespaces/${namespace}/topics/${topic}`}
-                            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-                        >
-                            <ArrowLeft size={20} />
-                        </Link>
-                        <h1 className="text-3xl font-bold">Subscriptions</h1>
-                    </div>
+                    <h1 className="text-3xl font-bold">Subscriptions</h1>
                     <p className="text-muted-foreground">
                         Manage subscriptions for topic <span className="text-primary font-mono">{topic}</span>
                     </p>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
-                        <span>{tenant}</span>
-                        <span>/</span>
-                        <span>{namespace}</span>
-                    </div>
                 </div>
                 <div className="flex gap-3">
                     <button

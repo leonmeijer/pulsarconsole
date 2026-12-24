@@ -75,13 +75,13 @@ export default function ConfirmDialog({
                                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                                 animate={{ opacity: 1, scale: 1, y: 0 }}
                                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                                className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-md glass rounded-2xl p-6 shadow-xl"
+                                className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[calc(100%-2rem)] max-w-md glass rounded-2xl p-6 shadow-xl"
                             >
                                 <div className="flex items-start gap-4">
                                     <div className={cn("p-3 rounded-xl", config.iconClass)}>
                                         <Icon size={24} />
                                     </div>
-                                    <div className="flex-1">
+                                    <div className="flex-1 min-w-0 wrap-anywhere">
                                         <Dialog.Title className="text-lg font-semibold">
                                             {title}
                                         </Dialog.Title>
@@ -90,7 +90,7 @@ export default function ConfirmDialog({
                                         </Dialog.Description>
                                     </div>
                                     <Dialog.Close asChild>
-                                        <button className="p-2 hover:bg-white/10 rounded-lg transition-colors">
+                                        <button aria-label="Close dialog" disabled={loading} className="p-2 hover:bg-white/10 rounded-lg transition-colors">
                                             <X size={18} className="text-muted-foreground" />
                                         </button>
                                     </Dialog.Close>

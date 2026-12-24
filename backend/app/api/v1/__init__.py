@@ -18,6 +18,7 @@ from app.api.v1 import (
     tenants,
     tokens,
     topics,
+    workspace,
     ws,
 )
 
@@ -40,3 +41,4 @@ router.include_router(notifications.router)
 router.include_router(notification_channels.router)
 router.include_router(pulsar_auth.router)
 router.include_router(search.router)
+router.include_router(workspace.router)

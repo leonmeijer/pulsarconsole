@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, Minus, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -16,13 +15,6 @@ interface MetricCardProps {
     loading?: boolean;
     onClick?: () => void;
 }
-
-const variantColors = {
-    default: "from-primary/20 to-primary/5",
-    success: "from-green-500/20 to-green-500/5",
-    warning: "from-yellow-500/20 to-yellow-500/5",
-    danger: "from-red-500/20 to-red-500/5",
-};
 
 const iconVariantColors = {
     default: "bg-primary/10 text-primary",
@@ -64,36 +56,30 @@ export default function MetricCard({
         );
     }
 
+    const Card = onClick ? "button" : "div";
     return (
-        <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+        <Card
             onClick={onClick}
             className={cn(
-                "glass p-6 rounded-2xl relative overflow-hidden group transition-all duration-300",
+                "glass pc-metric text-left",
                 onClick ? "cursor-pointer hover:border-primary/50 hover:bg-white/5 active:scale-[0.98]" : "",
                 className
             )}
         >
-            <div className={cn(
-                "absolute top-0 right-0 w-32 h-32 bg-gradient-radial rounded-full -mr-16 -mt-16 blur-3xl opacity-50",
-                variantColors[variant]
-            )} />
-
             <div className="relative">
                 <div className="flex items-start justify-between">
                     <span className="text-sm text-muted-foreground font-medium">
                         {title}
                     </span>
                     {Icon && (
-                        <div className={cn("p-2 rounded-lg", iconVariantColors[variant])}>
-                            <Icon size={18} />
+                        <div className={cn("p-1.5 rounded-md", iconVariantColors[variant])}>
+                            <Icon size={16} />
                         </div>
                     )}
                 </div>
 
-                <div className="mt-3 flex items-baseline gap-2">
-                    <span className="text-3xl font-bold tracking-tight">
+                <div className="flex items-baseline gap-2">
+                    <span className="text-2xl font-semibold tracking-tight">
                         {value}
                     </span>
                     {trend && (
@@ -110,6 +96,6 @@ export default function MetricCard({
                     </p>
                 )}
             </div>
-        </motion.div>
+        </Card>
     );
 }

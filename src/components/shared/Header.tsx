@@ -1,4 +1,4 @@
-import { Globe, UserPlus } from "lucide-react";
+import { Globe, Menu, PanelLeft, UserPlus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEnvironments, useActivateEnvironment, usePendingUsersCount } from "@/api/hooks";
 import { toast } from "sonner";
@@ -8,7 +8,7 @@ import ThemeSwitch from "./ThemeSwitch";
 import { UserMenu } from "@/components/auth";
 import { useAuth } from "@/context/AuthContext";
 
-export default function Header() {
+export default function Header({ compact, toggle, openDrawer }: { compact: boolean; toggle: () => void; openDrawer: () => void }) {
     const { hasAccess, authRequired, user } = useAuth();
     const { data: environments, isLoading } = useEnvironments();
     const activateEnvironment = useActivateEnvironment();
@@ -39,42 +39,34 @@ export default function Header() {
     // Minimal header for users pending access - only show user menu for logout
     if (!showFullHeader) {
         return (
-            <header className="h-20 border-b border-white/5 px-8 flex items-center justify-end glass z-40">
+            <header className="pc-head justify-end">
                 <UserMenu />
             </header>
         );
     }
 
     return (
-        <header className="h-20 border-b border-white/5 px-8 flex items-center justify-between glass z-40">
-            <div className="flex items-center gap-6 flex-1">
-                <GlobalSearch />
+        <header className="pc-head">
+            <button className="pc-icon pc-mobile" aria-label="Open navigation" onClick={openDrawer}><Menu /></button>
+            <Link to="/dashboard" className="pc-brand" aria-label="Pulsar Console">
+                <img src="/favicon.svg" width="28" height="28" alt="" />
+                <span>Pulsar Console</span>
+            </Link>
+            <button className="pc-icon pc-fold" aria-label="Toggle navigation" aria-expanded={!compact} onClick={toggle}>
+                <PanelLeft />
+            </button>
+            <div className="pc-environment">
+                <Globe size={16} />
+                {environments?.length ? (
+                    <select aria-label="Environment" value={activeEnv?.name || ""} onChange={handleEnvChange}
+                        disabled={activateEnvironment.isPending || isLoading}>
+                        {!activeEnv && <option value="" disabled>Select environment</option>}
+                        {environments.map(env => <option key={env.id} value={env.name}>{env.name}</option>)}
+                    </select>
+                ) : <span>{isLoading ? "Loading…" : "No environment"}</span>}
             </div>
-
-            <div className="flex items-center gap-4">
-                {environments && environments.length > 0 ? (
-                    <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-2 hover:bg-white/10 transition-colors cursor-pointer">
-                        <Globe size={18} className="text-primary" />
-                        <select
-                            value={activeEnv?.name || ""}
-                            onChange={handleEnvChange}
-                            disabled={activateEnvironment.isPending || isLoading}
-                            className="bg-transparent text-sm font-medium outline-none cursor-pointer disabled:opacity-50"
-                        >
-                            {environments.map((env) => (
-                                <option key={env.id} value={env.name} className="bg-popover text-popover-foreground">
-                                    {env.name} {env.is_active ? "✓" : ""}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                ) : !isLoading && (
-                    <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-2 text-muted-foreground text-sm">
-                        <Globe size={18} />
-                        <span>No environment</span>
-                    </div>
-                )}
-
+            <GlobalSearch />
+            <div className="pc-tools">
                 {/* Pending Users Alert - Only visible to superusers */}
                 {isSuperuser && pendingUsersCount > 0 && (
                     <Link

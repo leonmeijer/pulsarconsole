@@ -1,0 +1,26 @@
+{
+  "id": "pulsar",
+  "name": "Pulsar Console",
+  "protocol": "indentia.workspace/1",
+  "prefix": "/pulsar",
+  "screens": [
+    { "id": "dashboard", "path": "dashboard", "label": "Dashboard", "section": "workspace", "page": "Dashboard" },
+    { "id": "tenants", "path": "tenants", "label": "Tenants", "section": "workspace", "page": "Tenants" },
+    { "id": "namespaces", "path": "namespaces", "label": "Namespaces", "object": "id", "detailOnly": true, "route": "tenants/:tenant/namespaces", "page": "Namespaces" },
+    { "id": "topics", "path": "topics", "label": "Topics", "object": "id", "detailOnly": true, "route": "tenants/:tenant/namespaces/:namespace/topics", "page": "Topics" },
+    { "id": "topic", "path": "topic", "label": "Topic", "object": "id", "detailOnly": true, "route": "tenants/:tenant/namespaces/:namespace/topics/:topic", "page": "TopicDetail" },
+    { "id": "subscriptions", "path": "subscriptions", "label": "Subscriptions", "object": "id", "detailOnly": true, "route": "tenants/:tenant/namespaces/:namespace/topics/:topic/subscriptions", "page": "Subscriptions" },
+    { "id": "subscription", "path": "subscription", "label": "Subscription", "object": "id", "detailOnly": true, "route": "tenants/:tenant/namespaces/:namespace/topics/:topic/subscription/:subscription", "page": "SubscriptionDetail" },
+    { "id": "brokers", "path": "brokers", "label": "Brokers", "section": "workspace", "page": "Brokers" },
+    { "id": "notifications", "path": "notifications", "label": "Notifications", "section": "operations", "page": "Notifications" },
+    { "id": "audit", "path": "audit-logs", "label": "Audit Logs", "section": "operations", "page": "AuditLogs" },
+    { "id": "environment", "path": "environment", "label": "Environment", "section": "environment", "page": "Environment" },
+    { "id": "tokens", "path": "settings/tokens", "label": "API Tokens", "section": "account", "page": "settings/TokensPage" },
+    { "id": "sessions", "path": "settings/sessions", "label": "Sessions", "section": "account", "page": "settings/SessionsPage" },
+    { "id": "roles", "path": "settings/roles", "label": "Roles", "section": "identity", "page": "settings/RolesPage" },
+    { "id": "users", "path": "settings/users", "label": "Users", "section": "identity", "page": "settings/UsersPage" },
+    { "id": "oidc", "path": "settings/oidc", "label": "OIDC Groups", "section": "identity", "page": "settings/OIDCSettingsPage" },
+    { "id": "auth", "path": "settings/pulsar-auth", "label": "Pulsar Auth", "section": "administration", "page": "settings/PulsarAuthPage" },
+    { "id": "channels", "path": "settings/notification-channels", "label": "Notification Channels", "section": "administration", "page": "settings/NotificationChannelsPage" }
+  ]
+}

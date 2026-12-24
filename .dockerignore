@@ -10,3 +10,12 @@
 !public/
 !public/**
 !nginx-frontend.conf
+
+!backend/
+backend/*
+!backend/app/
+backend/app/*
+!backend/app/workspace.json
+!scripts/
+scripts/*
+!scripts/workspace-headers.mjs

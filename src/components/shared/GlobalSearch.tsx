@@ -88,6 +88,18 @@ export default function GlobalSearch() {
     const dropdownRef = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
 
+    useEffect(() => {
+        function focusSearch(event: KeyboardEvent) {
+            if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k" ||
+                document.querySelector('dialog[open], [role="dialog"][data-state="open"]')) return;
+            event.preventDefault();
+            inputRef.current?.focus();
+            inputRef.current?.select();
+        }
+        document.addEventListener("keydown", focusSearch);
+        return () => document.removeEventListener("keydown", focusSearch);
+    }, []);
+
     // Debounce the query
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -97,7 +109,7 @@ export default function GlobalSearch() {
         return () => clearTimeout(timer);
     }, [query]);
 
-    const { data, isLoading } = useSearch(debouncedQuery, isOpen);
+    const { data, isLoading, isError } = useSearch(debouncedQuery, isOpen);
     const results = query === debouncedQuery ? data?.results ?? [] : [];
 
     // Close dropdown when clicking outside
@@ -116,8 +128,17 @@ export default function GlobalSearch() {
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
+    useEffect(() => {
+        dropdownRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+    }, [selectedIndex]);
+
     // Handle keyboard navigation
     const handleKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === "Escape") {
+            setIsOpen(false);
+            inputRef.current?.blur();
+            return;
+        }
         if (!isOpen || results.length === 0) {
             if (e.key === "Enter" && query.trim()) {
                 setIsOpen(true);
@@ -140,10 +161,6 @@ export default function GlobalSearch() {
                     navigateToResult(results[selectedIndex]);
                 }
                 break;
-            case "Escape":
-                setIsOpen(false);
-                inputRef.current?.blur();
-                break;
         }
     };
 
@@ -155,7 +172,7 @@ export default function GlobalSearch() {
     };
 
     return (
-        <div className="relative max-w-md w-full">
+        <div className="pc-search relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setIsOpen(false); }}>
             <Search
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 size={18}
@@ -170,10 +187,18 @@ export default function GlobalSearch() {
                 }}
                 onFocus={() => setIsOpen(true)}
                 onKeyDown={handleKeyDown}
-                placeholder="Search topics, subscriptions, brokers..."
-                className="w-full bg-white/5 border border-white/10 rounded-full py-2 pl-10 pr-4 focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all hover:bg-white/10 text-sm"
+                role="combobox"
+                aria-expanded={isOpen && !!query.trim()}
+                aria-controls="global-results"
+                aria-autocomplete="list"
+                aria-activedescendant={isOpen && results[selectedIndex] ? "search-result-" + selectedIndex : undefined}
+                aria-keyshortcuts="Meta+k Control+k"
+                aria-label="Search Pulsar"
+                placeholder="Search topics, subscriptions, brokers…"
+                className="w-full pl-10 pr-3"
             />
 
+            {!query && <kbd aria-hidden>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>}
             {isOpen && query.trim() && (
                 <div
                     ref={dropdownRef}
@@ -184,11 +209,17 @@ export default function GlobalSearch() {
                             <Loader2 className="w-6 h-6 text-muted-foreground mx-auto animate-spin" />
                             <p className="text-muted-foreground text-sm mt-2">Searching...</p>
                         </div>
+                    ) : isError ? (
+                        <p role="alert" className="p-4 text-sm">Search unavailable. Try again shortly.</p>
                     ) : results.length > 0 ? (
-                        <div className="py-2 max-h-[400px] overflow-y-auto">
+                        <div id="global-results" role="listbox" aria-label="Search results" className="py-2 max-h-[min(400px,55dvh)] overflow-y-auto">
                             {results.map((result, index) => (
                                 <button
                                     key={`${result.type}-${result.path}`}
+                                    role="option"
+                                    id={"search-result-" + index}
+                                    aria-selected={index === selectedIndex}
+                                    tabIndex={-1}
                                     onClick={() => navigateToResult(result)}
                                     onMouseEnter={() => setSelectedIndex(index)}
                                     className={`w-full px-4 py-3 flex items-center gap-3 transition-colors ${
