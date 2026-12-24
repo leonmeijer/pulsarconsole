@@ -1,6 +1,6 @@
 # Pulsar Console
 
-A modern, real-time management UI for Apache Pulsar.
+Find a growing backlog, open the affected topic and inspect messages without consuming them. Run Pulsar Console on its own or [embed it in a workspace](docs/workspace.md).
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![React](https://img.shields.io/badge/React-19-61dafb.svg)

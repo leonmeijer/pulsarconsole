@@ -30,6 +30,7 @@ import type {
   ExamineMessagesResponse,
   SuccessResponse,
   DashboardStats,
+  DashboardSnapshot,
   HealthStatus,
   TopTenant,
   TopTopic,
@@ -660,9 +661,12 @@ export function useDashboardStats(options: { paused?: boolean } = {}) {
     queryKey: queryKeys.dashboardStats,
     queryFn: async () => {
       // Aggregate stats from tenants and brokers
-      const [tenantsRes, brokersRes] = await Promise.all([
+      const [tenantsRes, brokersRes, snapshot] = await Promise.all([
         api.get<{ tenants: Tenant[] }>('/api/v1/tenants'),
         api.get<{ brokers: Broker[] }>('/api/v1/brokers'),
+        api.get<DashboardSnapshot | null>('/api/v1/brokers/overview')
+          .then(({ data }) => data?.sampled_at ? data : null)
+          .catch(() => null),
       ]);
 
       const tenants = tenantsRes.data.tenants || [];
@@ -672,19 +676,20 @@ export function useDashboardStats(options: { paused?: boolean } = {}) {
       // Use tenant-based rates (aggregated from all topics) for accurate cluster-wide metrics
       // Broker stats only show data for one broker when behind a proxy
       const stats: DashboardStats = {
+        tenantRows: tenants, brokerRows: brokers, snapshot,
         tenants: tenants.length,
         namespaces: tenants.reduce((sum, t) => sum + (t.namespace_count || 0), 0),
         topics: tenants.reduce((sum, t) => sum + (t.topic_count || 0), 0),
-        subscriptions: 0,
+        subscriptions: snapshot?.subscriptions ?? null,
         producers: brokers.reduce((sum, b) => sum + (b.producers_count || 0), 0),
-        consumers: brokers.reduce((sum, b) => sum + (b.consumers_count || 0), 0),
+        consumers: snapshot?.consumers ?? brokers.reduce((sum, b) => sum + (b.consumers_count || 0), 0),
         brokers: brokers.length,
         msg_rate_in: tenants.reduce((sum, t) => sum + (t.msg_rate_in || 0), 0),
         msg_rate_out: tenants.reduce((sum, t) => sum + (t.msg_rate_out || 0), 0),
-        throughput_in: tenants.reduce((sum, t) => sum + (t.msg_throughput_in || 0), 0),
-        throughput_out: tenants.reduce((sum, t) => sum + (t.msg_throughput_out || 0), 0),
-        storage_size: 0,
-        backlog_size: tenants.reduce((sum, t) => sum + (t.total_backlog || 0), 0),
+        throughput_in: snapshot?.throughput_in ?? null,
+        throughput_out: snapshot?.throughput_out ?? null,
+        storage_size: snapshot?.storage_size ?? null,
+        backlog_size: snapshot?.backlog ?? tenants.reduce((sum, t) => sum + (t.total_backlog || 0), 0),
       };
 
       return stats;
@@ -694,34 +699,26 @@ export function useDashboardStats(options: { paused?: boolean } = {}) {
   });
 }
 
-export function useHealthStatus() {
+export function useHealthStatus({ paused = false } = {}) {
   return useQuery<HealthStatus>({
     queryKey: queryKeys.healthStatus,
     queryFn: async () => {
-      try {
-        const { data: brokers } = await api.get<{ brokers: Broker[] }>('/api/v1/brokers');
-
-        return {
-          overall: brokers.brokers?.length > 0 ? 'healthy' : 'degraded',
-          pulsar_connection: brokers.brokers?.length > 0,
-          database_connection: true,
-          broker_count: brokers.brokers?.length || 0,
-          unhealthy_brokers: 0,
-          last_check: new Date().toISOString(),
-        };
-      } catch {
-        return {
-          overall: 'unhealthy',
-          pulsar_connection: false,
-          database_connection: true,
-          broker_count: 0,
-          unhealthy_brokers: 0,
-          last_check: new Date().toISOString(),
-        };
-      }
+      const { data } = await api.get<{
+        healthy: boolean;
+        details: { database: boolean; scheduler: boolean; broker_count: number };
+      }>('/api/v1/brokers/health');
+      const { database, scheduler, broker_count } = data.details;
+      return {
+        overall: !data.healthy ? 'unhealthy' : database && scheduler && broker_count > 0 ? 'healthy' : 'degraded',
+        pulsar_connection: data.healthy,
+        database_connection: database,
+        scheduler_connection: scheduler,
+        broker_count,
+        last_check: new Date().toISOString(),
+      };
     },
-    staleTime: 5000,
-    refetchInterval: 30000,
+    staleTime: 15000,
+    refetchInterval: paused ? false : 30000,
   });
 }
 

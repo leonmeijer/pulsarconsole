@@ -1,10 +1,11 @@
 import { motion } from "framer-motion";
-import { Plus, RefreshCcw, MessageSquare, ArrowRight, Trash2, ArrowLeft, Star } from "lucide-react";
+import { Plus, RefreshCcw, Trash2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useTopics, useCreateTopic, useDeleteTopic, useDeleteNamespace } from "@/api/hooks";
-import { useFavorites } from "@/context/FavoritesContext";
+import DeleteResource from "@/components/shared/DeleteResource";
+import ResourceExplorer from "@/components/shared/ResourceExplorer";
 import { PermissionGate } from "@/components/auth";
 import { ConfirmDialog } from "@/components/shared";
 import { formatBytes } from "@/lib/format";
@@ -12,7 +13,7 @@ import { formatBytes } from "@/lib/format";
 export default function TopicsPage() {
     const { tenant, namespace } = useParams<{ tenant: string; namespace: string }>();
     const navigate = useNavigate();
-    const { data: topics, isLoading, refetch } = useTopics(tenant!, namespace!);
+    const { data: topics, isLoading, isError, refetch } = useTopics(tenant!, namespace!);
     const createTopic = useCreateTopic(tenant!, namespace!);
     const deleteTopic = useDeleteTopic(tenant!, namespace!);
     const deleteNamespace = useDeleteNamespace(tenant!);
@@ -20,7 +21,6 @@ export default function TopicsPage() {
     const [showDeleteNamespaceConfirm, setShowDeleteNamespaceConfirm] = useState(false);
     const [newTopicName, setNewTopicName] = useState("");
     const [partitions, setPartitions] = useState(0);
-    const { isFavorite, toggleFavorite } = useFavorites();
     const inputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -54,7 +54,6 @@ export default function TopicsPage() {
     };
 
     const handleDelete = async (name: string) => {
-        if (!confirm(`Are you sure you want to delete topic '${name}'?`)) return;
         try {
             await deleteTopic.mutateAsync({ topic: name });
             toast.success(`Topic '${name}' deleted`);
@@ -73,41 +72,18 @@ export default function TopicsPage() {
         }
     };
 
-    const formatRate = (rate: number) => {
-        if (rate >= 1000000) return `${(rate / 1000000).toFixed(1)}M/s`;
-        if (rate >= 1000) return `${(rate / 1000).toFixed(1)}K/s`;
-        return `${rate.toFixed(1)}/s`;
-    };
-
-    const formatCount = (count: number) => {
-        if (count >= 1000000) return `${(count / 1000000).toFixed(1)}M`;
-        if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
-        return `${count}`;
-    };
-
 
     return (
         <div className="space-y-8">
             <div className="flex items-center justify-between">
                 <div>
-                    <div className="flex items-center gap-2 text-muted-foreground mb-2 flex-wrap">
-                        <Link to="/tenants" className="hover:text-primary flex items-center gap-1">
-                            <ArrowLeft size={16} />
-                            Tenants
-                        </Link>
-                        <span>/</span>
-                        <Link to={`/tenants/${tenant}/namespaces`} className="hover:text-primary">
-                            {tenant}
-                        </Link>
-                        <span>/</span>
-                        <span className="text-foreground">{namespace}</span>
-                    </div>
                     <h1 className="text-3xl font-bold">Topics</h1>
                     <p className="text-muted-foreground mt-1">Manage topics in {tenant}/{namespace}.</p>
                 </div>
                 <div className="flex gap-3">
                     <button
                         onClick={() => refetch()}
+                        aria-label="Refresh now"
                         className="p-3 glass rounded-xl hover:bg-white/10 transition-all active:scale-95"
                     >
                         <RefreshCcw size={20} className={isLoading ? "animate-spin" : ""} />
@@ -200,122 +176,26 @@ export default function TopicsPage() {
                 </motion.div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {isLoading ? (
-                    Array.from({ length: 3 }).map((_, i) => (
-                        <div key={i} className="glass h-48 rounded-2xl animate-pulse" />
-                    ))
-                ) : topics?.length === 0 ? (
-                    <div className="col-span-full text-center py-12 text-muted-foreground">
-                        No topics found. Create one to get started.
-                    </div>
-                ) : (
-                    topics?.map((topic, index) => (
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: index * 0.05 }}
-                            key={topic.full_name}
-                            className="glass p-6 rounded-2xl group hover:border-primary/50 transition-all duration-300 relative overflow-hidden"
-                        >
-                            <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl" />
-
-                            <div className="flex items-start justify-between relative">
-                                <div className="p-3 bg-primary/10 rounded-xl">
-                                    <MessageSquare size={24} className="text-primary" />
-                                </div>
-                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <button
-                                        onClick={() => toggleFavorite({
-                                            type: 'topic',
-                                            name: topic.name,
-                                            path: `/tenants/${tenant}/namespaces/${namespace}/topics/${topic.name}`,
-                                            tenant: tenant,
-                                            namespace: namespace,
-                                        })}
-                                        className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-                                        title={isFavorite('topic', topic.name, tenant, namespace) ? "Remove from favorites" : "Add to favorites"}
-                                    >
-                                        <Star
-                                            size={18}
-                                            className={isFavorite('topic', topic.name, tenant, namespace) ? "text-yellow-500" : "text-muted-foreground hover:text-yellow-500"}
-                                            fill={isFavorite('topic', topic.name, tenant, namespace) ? "currentColor" : "none"}
-                                        />
-                                    </button>
-                                    <PermissionGate action="write" resourceLevel="topic" resourcePath={`${tenant}/${namespace}/${topic.name}`}>
-                                        <button
-                                            onClick={() => handleDelete(topic.name)}
-                                            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-                                            title="Delete"
-                                        >
-                                            <Trash2 size={18} className="text-muted-foreground hover:text-red-400" />
-                                        </button>
-                                    </PermissionGate>
-                                </div>
-                            </div>
-
-                            <div className="mt-6">
-                                <Link
-                                    to={`/tenants/${tenant}/namespaces/${namespace}/topics/${topic.name}`}
-                                    className="text-xl font-bold hover:text-primary transition-colors truncate block"
-                                    title={topic.name}
-                                >
-                                    {topic.name}
-                                </Link>
-                                <div className="flex items-center gap-2 text-muted-foreground text-sm mt-1">
-                                    <span>{topic.subscription_count} Subs</span>
-                                    <span>•</span>
-                                    <span>{topic.producer_count} Producers</span>
-                                </div>
-                            </div>
-
-                            {/* Msg rate bar */}
-                            <div className="mt-4 bg-white/5 rounded-lg p-2">
-                                <div className="flex items-center justify-between text-xs mb-1.5">
-                                    <span className="text-green-400">{formatRate(topic.msg_rate_in)} in</span>
-                                    <span className="text-muted-foreground">msg/s</span>
-                                    <span className="text-blue-400">{formatRate(topic.msg_rate_out)} out</span>
-                                </div>
-                                <div className="flex h-1.5 rounded-full overflow-hidden bg-white/5 gap-px">
-                                    <div
-                                        className="bg-green-500/70 rounded-l-full transition-all duration-500"
-                                        style={{ flex: topic.msg_rate_in || 1 }}
-                                    />
-                                    <div
-                                        className="bg-blue-500/70 rounded-r-full transition-all duration-500"
-                                        style={{ flex: topic.msg_rate_out || 1 }}
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
-                                <div className="bg-white/5 rounded-lg p-2">
-                                    <div className="text-muted-foreground text-xs">Total Msgs</div>
-                                    <div className="font-semibold">{formatCount(topic.msg_in_counter)}</div>
-                                </div>
-                                <div className="bg-white/5 rounded-lg p-2">
-                                    <div className="text-muted-foreground text-xs">Unacked</div>
-                                    <div className="font-semibold text-orange-400">{formatCount(topic.msg_backlog)}</div>
-                                </div>
-                                <div className="bg-white/5 rounded-lg p-2">
-                                    <div className="text-muted-foreground text-xs">Storage</div>
-                                    <div className="font-semibold">{formatBytes(topic.storage_size)}</div>
-                                </div>
-                            </div>
-
-                            <div className="mt-4 flex items-center justify-end border-t border-white/5 pt-4">
-                                <Link
-                                    to={`/tenants/${tenant}/namespaces/${namespace}/topics/${topic.name}`}
-                                    className="flex items-center gap-1 text-primary text-sm font-semibold hover:underline"
-                                >
-                                    View Details
-                                    <ArrowRight size={14} />
-                                </Link>
-                            </div>
-                        </motion.div>
-                    ))
-                )}
-            </div>
+            <ResourceExplorer kind="topic" loading={isLoading} failed={isError} retry={refetch}
+                items={(topics ?? []).map(topic => ({
+                    destination: { type: "topic", name: topic.name, tenant, namespace, path: `/tenants/${tenant}/namespaces/${namespace}/topics/${topic.name}` },
+                    summary: <>
+                        <span>{topic.subscription_count} subscriptions</span>
+                        <span>{topic.producer_count} producers</span>
+                        <span>{formatBytes(topic.storage_size)}</span>
+                        <span>{topic.msg_in_counter.toLocaleString()} messages in</span>
+                    </>,
+                    incoming: topic.msg_rate_in,
+                    outgoing: topic.msg_rate_out,
+                    backlog: topic.msg_backlog,
+                    actions: <>
+                        <PermissionGate action="write" resourceLevel="topic" resourcePath={`${tenant}/${namespace}/${topic.name}`}>
+                            <DeleteResource kind="topic" name={topic.name} parent={tenant + "/" + namespace}
+                                onDelete={handleDelete} loading={deleteTopic.isPending} />
+                        </PermissionGate>
+                    </>,
+                }))}
+            />
         </div>
     );
 }

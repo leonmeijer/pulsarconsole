@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Palette, Sun, Moon, Monitor, Check, ChevronDown } from 'lucide-react';
+import { Sun, Moon, Monitor, Check } from 'lucide-react';
 import { useTheme, THEMES, THEME_INFO, type Theme, type Mode } from '@/context/ThemeContext';
 import { cn } from '@/lib/utils';
 
@@ -41,24 +41,12 @@ export default function ThemeSwitch() {
       {/* Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={cn(
-          "flex items-center gap-2 px-3 py-2 rounded-full",
-          "bg-white/5 border border-white/10 hover:bg-white/10",
-          "transition-colors cursor-pointer"
-        )}
+        className="pc-icon"
         aria-label="Change theme"
+        aria-expanded={isOpen}
+        title={THEME_INFO[theme].label}
       >
-        <Palette size={18} className="text-primary" />
-        <span className="text-sm font-medium hidden sm:inline">
-          {THEME_INFO[theme].label}
-        </span>
-        <ChevronDown 
-          size={14} 
-          className={cn(
-            "text-muted-foreground transition-transform",
-            isOpen && "rotate-180"
-          )} 
-        />
+        <CurrentModeIcon />
       </button>
 
       {/* Dropdown */}
@@ -79,7 +67,7 @@ export default function ThemeSwitch() {
                   )}
                 >
                   <Icon size={14} />
-                  <span className="hidden sm:inline">{label}</span>
+                  <span>{label}</span>
                 </button>
               ))}
             </div>

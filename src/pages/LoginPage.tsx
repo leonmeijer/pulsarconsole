@@ -92,11 +92,6 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-primary/10 rounded-full blur-3xl" />
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-secondary/10 rounded-full blur-3xl" />
-      </div>
-
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -105,11 +100,9 @@ export default function LoginPage() {
         <div className="glass rounded-2xl p-8 border border-white/10">
           {/* Header */}
           <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-secondary mb-4">
-              <Shield className="w-8 h-8 text-white" />
-            </div>
-            <h1 className="text-2xl font-bold mb-2">Welcome Back</h1>
-            <p className="text-muted-foreground">Sign in to Pulsar Console</p>
+            <img src="/favicon.svg" alt="" width="42" height="42" className="mx-auto mb-4" />
+            <h1 className="text-2xl font-semibold tracking-tight mb-2">Pulsar Console</h1>
+            <p className="text-sm text-muted-foreground">Sign in to your workspace</p>
           </div>
 
           {/* Error Message */}
@@ -132,7 +125,7 @@ export default function LoginPage() {
             // Single provider - show direct login button
             <div className="space-y-4">
               <div className="p-4 rounded-lg border border-white/10 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/20 to-secondary/20 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center">
                   <Shield className="w-5 h-5 text-primary" />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -181,7 +174,7 @@ export default function LoginPage() {
                         : 'border-white/10 hover:border-white/20 hover:bg-white/5'
                     } ${isLoggingIn ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
-                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/20 to-secondary/20 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center">
                       <Shield className="w-5 h-5 text-primary" />
                     </div>
                     <div className="flex-1 min-w-0">

@@ -9,6 +9,18 @@ vi.mock('@/context/AuthContext', async () => {
 });
 
 describe('TenantsPage', () => {
+    it('keeps the selected view while filtering and clearing a search', async () => {
+        render(<TenantsPage />);
+        const search = await screen.findByRole('searchbox');
+        fireEvent.click(screen.getByRole('radio', { name: 'Table' }));
+        fireEvent.change(search, { target: { value: 'sample' } });
+        expect(screen.getByRole('table')).toHaveTextContent('sample');
+        expect(screen.queryByText('public')).toBeNull();
+        fireEvent.change(search, { target: { value: 'unknown' } });
+        fireEvent.click(screen.getByText('Clear filters'));
+        expect(screen.getByRole('table')).toHaveTextContent('public');
+    });
+
     it('renders page title', async () => {
         render(<TenantsPage />);
 
@@ -167,9 +179,6 @@ describe('TenantsPage', () => {
     });
 
     it('handles delete tenant with confirmation', async () => {
-        // Mock window.confirm
-        const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
-
         render(<TenantsPage />);
 
         await waitFor(() => {
@@ -177,8 +186,8 @@ describe('TenantsPage', () => {
         });
 
         fireEvent.click(await screen.findByRole('button', { name: 'Delete public' }));
-        expect(confirmSpy).toHaveBeenCalledWith("Are you sure you want to delete tenant 'public'?");
+        expect(screen.getByRole('dialog')).toHaveTextContent('permanently delete public');
+        fireEvent.click(screen.getByRole('button', { name: 'Delete tenant' }));
         await screen.findByText("Tenant 'public' deleted");
-        confirmSpy.mockRestore();
     });
 });

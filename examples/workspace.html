@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pulsar · Workspace host</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; font: 14px system-ui, sans-serif }
+    #host { color-scheme: dark; display: grid; grid-template-rows: auto auto minmax(0,1fr); height: 100dvh; color: #e8ebf3; background: #101115 }
+    #host:has([data-theme=light]) { color-scheme: light; color: #152034; background: #f5f7fb }
+    header, nav { display:flex; gap: 8px; align-items:center; padding: 10px 20px; border-bottom: 1px solid #838dad44 }
+    nav { overflow:auto }
+    header strong { margin-right:auto }
+    button, select, a { padding: 7px 10px; white-space: nowrap; border-radius: 6px; border: 1px solid #838dad55; font: inherit; background: transparent; color: inherit; cursor:pointer }
+    a { text-decoration: none }
+    button[aria-current],button:hover,a:hover { color: #fff; background: #2659bc }
+    main { min-height: 0 }
+    p { margin: 24px }
+    @media(max-width:600px) { header,nav {padding:8px} header strong {font-size:12px} }
+  </style>
+</head>
+<body>
+  <div id="host"></div>
+  <script type="module" src="./workspace.tsx"></script>
+</body>
+</html>

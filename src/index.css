@@ -1,5 +1,7 @@
 @import "tailwindcss" source(".");
 @source "../index.html";
+@import "./vendor/indentia-kit/theme.css";
+@import "./styles/console.css";
 
 /* =============================================================================
    BASE STYLES
@@ -54,12 +56,13 @@
 
 /* Import themes AFTER :root fallback for proper cascade */
 @import "./styles/themes.css";
+@import "./styles/workbench.css";
 
 /* Body base styles */
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   margin: 0;
   min-height: 100vh;
   transition: background-color 0.2s ease, color 0.2s ease;
@@ -96,8 +99,7 @@ body {
 /* Glass effect - responsive to theme */
 .glass {
   background: var(--glass-bg);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-radius: 9px;
   border: 1px solid var(--glass-border);
 }
 
@@ -132,7 +134,7 @@ body {
 
 /* Input styles */
 input, select, textarea {
-  background: var(--input);
+  background: var(--background);
   border: 1px solid var(--border);
   color: var(--foreground);
   border-radius: calc(var(--radius) - 2px);
@@ -145,7 +147,7 @@ input::placeholder, textarea::placeholder {
 input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--ring);
-  box-shadow: 0 0 0 2px var(--ring) / 20%;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 20%, transparent);
 }
 
 /* =============================================================================
