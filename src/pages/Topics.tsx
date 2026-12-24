@@ -4,9 +4,10 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useTopics, useCreateTopic, useDeleteTopic, useDeleteNamespace } from "@/api/hooks";
+import CloneTopic from "@/components/CloneTopic";
 import DeleteResource from "@/components/shared/DeleteResource";
 import ResourceExplorer from "@/components/shared/ResourceExplorer";
-import { PermissionGate } from "@/components/auth";
+import { PermissionGate, usePermission } from "@/components/auth";
 import { ConfirmDialog } from "@/components/shared";
 import { formatBytes } from "@/lib/format";
 
@@ -14,6 +15,9 @@ export default function TopicsPage() {
     const { tenant, namespace } = useParams<{ tenant: string; namespace: string }>();
     const navigate = useNavigate();
     const { data: topics, isLoading, isError, refetch } = useTopics(tenant!, namespace!);
+    const { hasPermission, isLoading: checkingWrite } = usePermission("write", "topic", `${tenant}/${namespace}`);
+    const canCreate = hasPermission && !checkingWrite;
+    const names = new Set(topics?.map(topic => topic.name));
     const createTopic = useCreateTopic(tenant!, namespace!);
     const deleteTopic = useDeleteTopic(tenant!, namespace!);
     const deleteNamespace = useDeleteNamespace(tenant!);
@@ -97,7 +101,7 @@ export default function TopicsPage() {
                             Delete
                         </button>
                     </PermissionGate>
-                    <PermissionGate action="write" resourceLevel="topic" resourcePath={`${tenant}/${namespace}`}>
+                    {canCreate && (
                         <button
                             onClick={() => setShowCreate(true)}
                             className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-xl shadow-lg shadow-primary/20 hover:scale-[1.02] transition-all active:scale-95 font-semibold"
@@ -105,7 +109,7 @@ export default function TopicsPage() {
                             <Plus size={20} />
                             Create Topic
                         </button>
-                    </PermissionGate>
+                    )}
                 </div>
             </div>
 
@@ -119,7 +123,7 @@ export default function TopicsPage() {
                 onConfirm={handleDeleteNamespace}
             />
 
-            {showCreate && (
+            {canCreate && showCreate && (
                 <motion.div
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -193,6 +197,7 @@ export default function TopicsPage() {
                             <DeleteResource kind="topic" name={topic.name} parent={tenant + "/" + namespace}
                                 onDelete={handleDelete} loading={deleteTopic.isPending} />
                         </PermissionGate>
+                        {canCreate && <CloneTopic topic={topic} names={names} />}
                     </>,
                 }))}
             />
