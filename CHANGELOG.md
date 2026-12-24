@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.0.0](https://github.com/leonmeijer/pulsarconsole/compare/v1.8.0...v2.0.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* Console storage now uses IndentiaDB Community Edition. Follow docs/data-migration.md to import v1 data offline before switching over. The API now handles background work without Redis or Celery.
+
+### Features
+
+* **ce:** validate imported graphs, typed resources and namespace permissions ([82b7d31](https://github.com/leonmeijer/pulsarconsole/commit/82b7d314da60d480bce15808d43f274f2708c077))
+* integrate the v2.2 workspace, CE migration and AI-assisted topic tools on main ([3ec1af2](https://github.com/leonmeijer/pulsarconsole/commit/3ec1af28c14bdcc0af801204bba53af6af964da1))
+* **messages:** add topic JSON schemas, editor completions and AI schema refinement ([6f66470](https://github.com/leonmeijer/pulsarconsole/commit/6f664701f0b7f2e6c0c9a1b4bc0c8546ec2dd561))
+* **messages:** bring schema validation and optional AI drafts to v2.2 ([05490eb](https://github.com/leonmeijer/pulsarconsole/commit/05490ebb9e41a1c9029fce50459298c1f4b0e6fd))
+* **migration:** verify offline v1 imports from Compose, external PostgreSQL and archives ([147050f](https://github.com/leonmeijer/pulsarconsole/commit/147050f3af4f215f7106774e1df6f38fd20c68f2))
+* **v2.1:** run durable CE jobs and local cache in one API process ([b89b7b3](https://github.com/leonmeijer/pulsarconsole/commit/b89b7b3023632d5f13b900b26ee3f2abd251e2a5))
+* **v2.2:** publish typed Pulsar observations and access grants with pinned LinkML, OWL and SHACL ([9d0ed03](https://github.com/leonmeijer/pulsarconsole/commit/9d0ed03a3c6768a177b76a7d8db2afe1968ac948))
+* **v2:** make Pulsar Console a modular workspace host and Fabrica guest ([120174c](https://github.com/leonmeijer/pulsarconsole/commit/120174c471a0f0220f1a0f17bc7ab342e24c8ab9))
+* **v2:** run only on Community Edition and isolate the offline v1 importer ([d51ef28](https://github.com/leonmeijer/pulsarconsole/commit/d51ef28ddbcc48ac117db68be0cc04d18c908bb8))
+* **workspace:** explore published topology, measurements and role grants in the knowledge graph ([c9eafcc](https://github.com/leonmeijer/pulsarconsole/commit/c9eafcccc24df76c0460c056b50bdcfe715ca91c))
+
 ## [1.8.0](https://github.com/leonmeijer/pulsarconsole/compare/v1.7.0...v1.8.0) (2026-12-23)
 
 ### Features
