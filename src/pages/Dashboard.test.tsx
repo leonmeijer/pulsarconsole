@@ -31,6 +31,8 @@ describe('DashboardPage', () => {
 
         await waitFor(() => {
             expect(screen.getByText(/Status/)).toBeInTheDocument();
+            expect(screen.getByText("Scheduler")).toHaveAttribute("data-ok", "true");
+            expect(screen.queryByText("Redis")).not.toBeInTheDocument();
         });
     });
 

@@ -1,11 +1,11 @@
 import {
-    Bell, Building2, Globe, Key, LayoutDashboard, Lock, Monitor,
+    Bell, Building2, Globe, Key, LayoutDashboard, Network, Lock, Monitor,
     ScrollText, Server, Shield, UserCog, Users, type LucideIcon,
 } from "lucide-react";
 import { screens } from "../../../backend/app/workspace.json";
 
 const icons: Record<string, LucideIcon> = {
-    dashboard: LayoutDashboard, tenants: Building2, brokers: Server, notifications: Bell,
+    dashboard: LayoutDashboard, graph: Network, tenants: Building2, brokers: Server, notifications: Bell,
     audit: ScrollText, environment: Globe, tokens: Key, sessions: Monitor, roles: Shield,
     users: Users, oidc: UserCog, auth: Lock, channels: Bell,
 };

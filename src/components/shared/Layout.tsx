@@ -63,7 +63,7 @@ export default function Layout() {
                     <img src="/indentia-icon.png" width="15" height="15" alt="" />
                     Indentia Pulsar Console
                 </a>
-                <span>v2</span>
+                <span>v2.2</span>
             </footer>}
         </div>
     );

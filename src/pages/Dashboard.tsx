@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
     Activity, ArrowRight, ArrowUpRight, Boxes, Building2, CircleAlert,
-    Database, Globe, Inbox, Layers3, Pause, Play, RefreshCcw, Server, Users, type LucideIcon,
+    Database, Globe, Inbox, Network, Layers3, Pause, Play, RefreshCcw, Server, Users, type LucideIcon,
 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useDashboardStats, useHealthStatus, queryKeys } from "@/api/hooks";
@@ -211,6 +211,7 @@ export default function DashboardPage() {
                 <h2>Quick Actions</h2>
                 <Link to="/tenants"><Building2 />Manage Tenants</Link>
                 <Link to="/brokers"><Server />View Brokers</Link>
+                {snapshot && <Link to="/knowledge-graph"><Network />Knowledge Graph</Link>}
                 <Link to="/environment"><Globe />Environment</Link>
                 <button onClick={refresh}><RefreshCcw />Refresh All</button>
             </section>

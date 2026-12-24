@@ -2,6 +2,12 @@
 
 Console 2.2 bundles version 1.0.0 of the Apache Pulsar domain module and version 1.0.0 of its Console profile. The API uses the graphs below to read measurements, compute rollups and expose a non-secret projection of explicit grants. Pulsar remains the authority for messages, topology and live broker state.
 
+## Explore the current graph
+
+Open **Workspace → Knowledge Graph** at `/knowledge-graph`. **Topology** combines the latest published topic, subscription and broker snapshots for the active environment. The observation time in the header belongs to the topic snapshot. Select a node, follow a relationship in its details, or search for a name, type or measurement. Use **Open topic** to inspect live Pulsar information. **Access** shows the environment's explicit role assignments and permission scopes. User labels are abbreviated IDs.
+
+The UI polls `GET /api/v1/knowledge-graph?view=topology` or `view=access` every 30 seconds. Both views require a global administrator because they span every Pulsar tenant. The API accepts no SPARQL input. It reads a maximum of 50,000 triples per request and flags partial results. The diagram shows a neighbourhood for larger graphs. Search covers all returned resources.
+
 ## Model and release
 
 - ADR-077 makes LinkML the source of truth. [pulsar.yaml](../backend/app/ontology/pulsar.yaml) declares the domain classes, slots and bilingual annotations. [console.yaml](../backend/app/ontology/console.yaml) selects the classes, required fields and link checks for this application.

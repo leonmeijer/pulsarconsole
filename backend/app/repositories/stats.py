@@ -120,6 +120,23 @@ class Measurements:
             raise StoreError("Invalid legacy measurement graph")
         return result
 
+    async def published[T: Sample](self, model: type[T]) -> tuple[str, int, int] | None:
+        """Resolve only a catalog-published typed snapshot for the selected environment."""
+        if not self.environment_id:
+            return None
+        series = self.series(model, self.environment_id)
+        entries = await self.store.select(f"""SELECT ?batch ?time ?n ?encoding ?g WHERE {{ GRAPH {self.catalog} {{
+            {series} {term("batch")} ?batch . ?batch {term("at")} ?time . ?batch {term("count")} ?n .
+            ?batch {term("encoding")} ?encoding . ?batch {RDFS.seeAlso.n3()} ?g .
+        }} }} ORDER BY DESC(?time) LIMIT 1""")
+        if not entries:
+            return None
+        row = entries[0]
+        batch, graph = self.batch(UUID(row["batch"].rsplit("/", 1)[1]))
+        if row["encoding"] != ENCODING or f"<{row['g']}>" != graph or f"<{row['batch']}>" != batch:
+            raise StoreError("Invalid observation catalog")
+        return graph, int(row["n"]), int(row["time"])
+
     async def latest[T: Sample](self, model: type[T]) -> list[T]:
         env = self.environment_id
         if not env:
@@ -127,21 +144,10 @@ class Measurements:
         series = self.series(model, env)
         cache = self.session.stats_cache
         if series not in cache:
-            entries = await self.store.select(f"""SELECT ?batch ?time ?n ?encoding ?g WHERE {{ GRAPH {self.catalog} {{
-                {series} {term("batch")} ?batch . ?batch {term("at")} ?time . ?batch {term("count")} ?n .
-                ?batch {term("encoding")} ?encoding . ?batch {RDFS.seeAlso.n3()} ?g .
-            }} }} ORDER BY DESC(?time) LIMIT 1""")
             samples = []
-            if entries:
-                row = entries[0]
-                batch, graph = self.batch(UUID(row["batch"].rsplit("/", 1)[1]))
-                if (
-                    row["encoding"] != ENCODING
-                    or f"<{row['g']}>" != graph
-                    or f"<{row['batch']}>" != batch
-                ):
-                    raise StoreError("Invalid observation catalog")
-                samples = await read_samples(self.store, graph, model, env, int(row["n"]))
+            if entry := await self.published(model):
+                graph, count, _ = entry
+                samples = await read_samples(self.store, graph, model, env, count)
             else:
                 old = self.store.iri(f"series:{model.__name__}:{env}")
                 legacy = await self.store.select(f"""SELECT ?batch ?time ?n WHERE {{ GRAPH {self.legacy} {{

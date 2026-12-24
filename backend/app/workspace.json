@@ -12,6 +12,7 @@
     { "id": "subscriptions", "path": "subscriptions", "label": "Subscriptions", "object": "id", "detailOnly": true, "route": "tenants/:tenant/namespaces/:namespace/topics/:topic/subscriptions", "page": "Subscriptions" },
     { "id": "subscription", "path": "subscription", "label": "Subscription", "object": "id", "detailOnly": true, "route": "tenants/:tenant/namespaces/:namespace/topics/:topic/subscription/:subscription", "page": "SubscriptionDetail" },
     { "id": "brokers", "path": "brokers", "label": "Brokers", "section": "workspace", "page": "Brokers" },
+    { "id": "graph", "path": "knowledge-graph", "label": "Knowledge Graph", "section": "workspace", "page": "KnowledgeGraph" },
     { "id": "notifications", "path": "notifications", "label": "Notifications", "section": "operations", "page": "Notifications" },
     { "id": "audit", "path": "audit-logs", "label": "Audit Logs", "section": "operations", "page": "AuditLogs" },
     { "id": "environment", "path": "environment", "label": "Environment", "section": "environment", "page": "Environment" },

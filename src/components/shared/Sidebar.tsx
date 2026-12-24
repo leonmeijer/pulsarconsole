@@ -18,6 +18,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const { user, authRequired, isAuthenticated } = useAuth();
     const [expanded, setExpanded] = useState(false);
     const admin = user?.is_global_admin || user?.roles?.some(role => role.name === "superuser");
+    const available = workspace.filter(item => item.path !== "/knowledge-graph" || !authRequired || user?.is_global_admin);
     const settings = [
         ...(authRequired && isAuthenticated ? account : []),
         ...(authRequired && admin ? identity : []),
@@ -27,7 +28,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const monitoring = operations.some(item => item.path === pathname);
     const sections = configuration
         ? [["Configuration", [environment]], ["Settings", settings]] as const
-        : [["Workspace", workspace], ["Operations", operations]] as const;
+        : [["Workspace", available], ["Operations", operations]] as const;
     const foldLabel = expanded ? "Collapse workspaces" : "Expand workspaces";
 
     return (
@@ -44,7 +45,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     </Link>
                 ))}
                 <hr />
-                {workspace.slice(1).map(({ icon: Icon, label, path }) => (
+                {available.slice(1).map(({ icon: Icon, label, path }) => (
                     <Link key={path} to={path} title={label} aria-label={label} onClick={onNavigate}>
                         <Icon /><span>{label}</span>
                     </Link>
