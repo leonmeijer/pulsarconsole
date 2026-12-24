@@ -318,9 +318,6 @@ export default function DashboardPage() {
                             <span className={health?.database_connection ? "text-green-500" : "text-red-500"}>
                                 Database: {health?.database_connection ? "OK" : "Error"}
                             </span>
-                            <span className={health?.redis_connection ? "text-green-500" : "text-red-500"}>
-                                Cache: {health?.redis_connection ? "OK" : "Error"}
-                            </span>
                         </div>
                     </div>
                 </motion.div>

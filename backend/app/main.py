@@ -1,7 +1,7 @@
 """Pulsar Console API - FastAPI Application."""
 
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,8 +14,8 @@ from app.config import settings
 from app.core.database import init_db
 from app.core.indentiadb import Conflict, StoreError
 from app.core.logging import get_logger, setup_logging
-from app.core.redis import close_redis, init_redis
 from app.middleware import ErrorHandlerMiddleware, RequestLoggingMiddleware
+from app.worker.scheduler import background_jobs
 
 # Set up logging
 setup_logging()
@@ -102,25 +102,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.error("Failed to initialize seed data", error=type(e).__name__)
         raise
 
-    # Initialize Redis
-    try:
-        await init_redis()
-        logger.info("Redis initialized")
-    except Exception as e:
-        logger.warning("Failed to initialize Redis, continuing without cache", error=str(e))
-
-    yield
-
-    # Shutdown
+    async with background_jobs() as scheduler:
+        app.state.scheduler = scheduler
+        yield
     logger.info("Shutting down Pulsar Console API")
-    await close_redis()
 
 
 # Create FastAPI application
 app = FastAPI(
     title="Pulsar Console API",
     description="Modern management and monitoring API for Apache Pulsar",
-    version="2.0.0",
+    version="2.1.0",
     lifespan=lifespan,
     docs_url="/docs" if settings.debug else None,
     redoc_url="/redoc" if settings.debug else None,
@@ -128,12 +120,12 @@ app = FastAPI(
 
 
 @app.exception_handler(Conflict)
-async def graph_conflict(request: Request, exc: Conflict):
+async def graph_conflict(_request: Request, exc: Conflict) -> JSONResponse:
     return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 @app.exception_handler(StoreError)
-async def graph_unavailable(request: Request, exc: StoreError):
+async def graph_unavailable(_request: Request, _exc: StoreError) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": "IndentiaDB unavailable"})
 
 
@@ -178,7 +170,7 @@ async def health_check() -> dict:
     return {
         "status": "healthy",
         "service": settings.app_name,
-        "version": "2.0.0",
+        "version": "2.1.0",
     }
 
 
@@ -186,9 +178,10 @@ async def health_check() -> dict:
 @app.get("/ready", tags=["health"])
 async def ready_check(probe: Response) -> dict[str, object]:
     """Readiness check endpoint with dependency verification."""
+    scheduler = getattr(app.state, "scheduler", None)
     checks = {
         "database": False,
-        "redis": False,
+        "scheduler": scheduler is not None and scheduler.healthy,
         "pulsar": False,
     }
 
@@ -198,16 +191,6 @@ async def ready_check(probe: Response) -> dict[str, object]:
         checks["database"] = True
     except Exception as e:
         logger.warning("Database health check failed", error=str(e))
-
-    # Check Redis
-    try:
-        from app.core.redis import get_redis_context
-
-        async with get_redis_context() as redis:
-            await redis.ping()
-            checks["redis"] = True
-    except Exception as e:
-        logger.warning("Redis health check failed", error=str(e))
 
     # Check Pulsar (basic connectivity)
     try:
@@ -239,7 +222,7 @@ async def root() -> dict:
     """Root endpoint."""
     return {
         "message": "Pulsar Console API",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "docs": "/docs" if settings.debug else None,
     }
 

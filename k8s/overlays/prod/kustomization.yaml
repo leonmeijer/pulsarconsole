@@ -13,10 +13,8 @@ commonLabels:
 # Production replicas
 replicas:
   - name: pulsar-console-api
-    count: 3
+    count: 1
   - name: pulsar-console-frontend
-    count: 2
-  - name: pulsar-console-worker
     count: 2
 
 # Production configuration patches
@@ -25,9 +23,6 @@ patches:
       kind: ConfigMap
       name: pulsar-console-config
     patch: |-
-      - op: replace
-        path: /data/WORKERS
-        value: "4"
       - op: replace
         path: /data/LOG_FORMAT
         value: "json"
@@ -68,6 +63,6 @@ patches:
 # Use production images
 images:
   - name: ghcr.io/leonmeijer/pulsar-console-api
-    newTag: v2.0.0
+    newTag: v2.1.0
   - name: ghcr.io/leonmeijer/pulsar-console-ui
-    newTag: v2.0.0
+    newTag: v2.1.0

@@ -125,10 +125,10 @@ class ThemePreferenceResponse(BaseModel):
 
 
 # =============================================================================
-# State Management (in production, use Redis)
+# State Management
 # =============================================================================
 
-# In-memory state storage (replace with Redis in production)
+# In-memory state storage (one API process)
 _oauth_states: dict[str, dict] = {}
 
 

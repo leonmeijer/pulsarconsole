@@ -5,7 +5,7 @@ Web management console for Apache Pulsar.
 ## Stack
 
 - **Frontend** (`/`): React 19, Vite, TypeScript, Tailwind 4, Radix UI, TanStack Query, Vitest
-- **Backend** (`/backend`): FastAPI, IndentiaDB CE (SPARQL), Redis, Celery
+- **Backend** (`/backend`): FastAPI, IndentiaDB CE (SPARQL), asyncio scheduler, local TTL cache
 
 ## Commands
 
@@ -15,7 +15,7 @@ make dev-install    # backend deps
 npm install         # frontend deps
 make run            # backend (port 8000)
 make run-frontend   # frontend (Vite dev server)
-make docker-up      # indentiadb, redis, pulsar
+make docker-up      # indentiadb, pulsar
 make test           # backend tests (pytest)
 npm run test:run    # frontend tests (vitest)
 make lint           # ruff + mypy

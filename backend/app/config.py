@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     host: str = Field(default="0.0.0.0")
     port: int = Field(default=8000)
-    workers: int = Field(default=1)
+    workers: int = Field(default=1, ge=1, le=1)
 
     # -------------------------------------------------------------------------
     # IndentiaDB Community Edition
@@ -45,10 +45,8 @@ class Settings(BaseSettings):
     indentiadb_namespace: str = Field(default="pulsar-console", pattern=r"^[a-zA-Z0-9_-]{1,64}$")
     indentiadb_timeout: float = Field(default=30.0, gt=0)
 
-    # Redis Cache
+    # In-process cache
     # -------------------------------------------------------------------------
-    redis_url: str = Field(default="redis://localhost:6379/0")
-    redis_password: str | None = Field(default=None)
     cache_ttl_seconds: int = Field(default=60)
 
     # -------------------------------------------------------------------------
@@ -78,15 +76,10 @@ class Settings(BaseSettings):
     pulsar_max_retries: int = Field(default=3)
 
     # -------------------------------------------------------------------------
-    # Celery Worker
-    # -------------------------------------------------------------------------
-    celery_broker_url: str = Field(default="redis://localhost:6379/1")
-    celery_result_backend: str = Field(default="redis://localhost:6379/2")
-
     # Stats collection intervals (seconds)
-    stats_collection_interval: int = Field(default=30)
-    broker_stats_interval: int = Field(default=60)
-    aggregation_interval: int = Field(default=30)
+    stats_collection_interval: int = Field(default=30, gt=0)
+    broker_stats_interval: int = Field(default=60, gt=0)
+    aggregation_interval: int = Field(default=30, gt=0)
     cleanup_interval: int = Field(default=86400)
 
     # -------------------------------------------------------------------------

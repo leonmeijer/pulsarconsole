@@ -1,5 +1,0 @@
-# Reuse the upgraded queue and cache after importing v1 data into CE.
-volumes:
-  redis_data:
-    name: ${COMPOSE_PROJECT_NAME}_redis8_data
-    external: true

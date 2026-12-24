@@ -131,15 +131,15 @@ test -s "$BACKUP_ROOT"/"$project".*/console.dump
 test -s "$BACKUP_ROOT"/"$project".*/redis.tar
 cmp "$BACKUP_ROOT"/"$project".*/source.sha256 "$BACKUP_ROOT"/"$project".*/restored.sha256
 
-# Catch accidental changes to either Compose volume mapping.
+# The offline import mounts only the PostgreSQL copy. Keep legacy Redis offline.
 for base in docker-compose.yml docker-compose.prod.yml; do
     VERSION=v2-test INDENTIADB_URL=http://indentiadb:7001 INDENTIADB_TOKEN=fixture \
         SECRET_KEY=fixture ENCRYPTION_KEY=fixture JWT_SECRET_KEY=fixture \
-        docker compose --profile migration -p "$project" -f "$base" -f docker-compose.migrated.yml -f migration/compose.source.yml config --format json |
-        jq -e --arg vol "$target_volume" --arg cache "$redis_target" '
+        docker compose --profile migration -p "$project" -f "$base" -f migration/compose.source.yml config --format json |
+        jq -e --arg vol "$target_volume" '
             .volumes.postgres_data == {name: $vol, external: true}
-            and .volumes.redis_data == {name: $cache, external: true}
-            and (.services.redis.volumes | any(.source == "redis_data" and .target == "/data"))
+            and (.services | has("redis") | not)
+            and (.volumes | has("redis_data") | not)
             and (.services.postgres.volumes | any(.source == "postgres_data" and .target == "/var/lib/postgresql"))'
 done
 

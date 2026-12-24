@@ -1,31 +1,17 @@
 """Statistics collection tasks."""
 
-import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from app.core.database import worker_session_factory
 from app.core.events import event_bus
 from app.core.logging import get_logger
-from app.core.redis import close_redis
 from app.models.stats import BrokerStats, SubscriptionStats, TopicStats
 from app.repositories.environment import EnvironmentRepository
 from app.repositories.stats import Measurements
 from app.services.pulsar_admin import PulsarAdminService
-from app.worker.celery_app import celery_app
 
 logger = get_logger(__name__)
-
-
-def run_async(coro):
-    """Run async coroutine in sync context."""
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        return loop.run_until_complete(coro)
-    finally:
-        loop.run_until_complete(close_redis())
-        loop.close()
 
 
 async def _get_pulsar_client() -> tuple[PulsarAdminService, UUID] | tuple[None, None]:
@@ -79,7 +65,7 @@ async def _collect_topic_stats_async():
                                     msg_throughput_out=stats.get("msgThroughputOut", 0),
                                     storage_size=int(stats.get("storageSize", 0)),
                                     backlog_size=int(stats.get("backlogSize", 0)),
-                                    collected_at=datetime.now(timezone.utc),
+                                    collected_at=datetime.now(UTC),
                                 )
                                 all_stats.append(topic_stats)
                             except Exception as e:
@@ -154,7 +140,7 @@ async def _collect_subscription_stats_async():
                                         msg_rate_out=sub_stats.get("msgRateOut", 0),
                                         msg_throughput_out=sub_stats.get("msgThroughputOut", 0),
                                         consumer_count=len(sub_stats.get("consumers", [])),
-                                        collected_at=datetime.now(timezone.utc),
+                                        collected_at=datetime.now(UTC),
                                     )
                                     all_stats.append(sub)
                             except Exception as e:
@@ -202,7 +188,7 @@ async def _collect_broker_stats_async():
                     cpu_usage=load.get("cpu", {}).get("usage", 0),
                     memory_usage=load.get("memory", {}).get("usage", 0),
                     direct_memory_usage=load.get("directMemory", {}).get("usage", 0),
-                    collected_at=datetime.now(timezone.utc),
+                    collected_at=datetime.now(UTC),
                 )
                 all_stats.append(broker_stats)
             except Exception as e:
@@ -222,42 +208,3 @@ async def _collect_broker_stats_async():
         await client.close()
 
     return collected
-
-
-@celery_app.task(bind=True, max_retries=3)
-def collect_topic_stats(self):
-    """Collect statistics for all topics."""
-    logger.info("Starting topic stats collection")
-    try:
-        collected = run_async(_collect_topic_stats_async())
-        logger.info("Topic stats collection completed", collected=collected)
-        return {"collected": collected}
-    except Exception as e:
-        logger.error("Topic stats collection failed", error=str(e))
-        raise self.retry(exc=e, countdown=5 * (self.request.retries + 1))
-
-
-@celery_app.task(bind=True, max_retries=3)
-def collect_subscription_stats(self):
-    """Collect statistics for all subscriptions."""
-    logger.info("Starting subscription stats collection")
-    try:
-        collected = run_async(_collect_subscription_stats_async())
-        logger.info("Subscription stats collection completed", collected=collected)
-        return {"collected": collected}
-    except Exception as e:
-        logger.error("Subscription stats collection failed", error=str(e))
-        raise self.retry(exc=e, countdown=5 * (self.request.retries + 1))
-
-
-@celery_app.task(bind=True, max_retries=3)
-def collect_broker_stats(self):
-    """Collect statistics for all brokers."""
-    logger.info("Starting broker stats collection")
-    try:
-        collected = run_async(_collect_broker_stats_async())
-        logger.info("Broker stats collection completed", collected=collected)
-        return {"collected": collected}
-    except Exception as e:
-        logger.error("Broker stats collection failed", error=str(e))
-        raise self.retry(exc=e, countdown=5 * (self.request.retries + 1))

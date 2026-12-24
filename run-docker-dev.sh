@@ -4,8 +4,8 @@
 #
 # Usage:
 #   ./run-docker-dev.sh build        - Build all images
-#   ./run-docker-dev.sh start        - Start infrastructure (indentiadb, redis)
-#   ./run-docker-dev.sh start full   - Start infrastructure + app (api, worker, beat, frontend)
+#   ./run-docker-dev.sh start        - Start infrastructure (indentiadb)
+#   ./run-docker-dev.sh start full   - Start infrastructure + app (api, frontend)
 #   ./run-docker-dev.sh stop         - Stop all containers
 #   ./run-docker-dev.sh logs         - Follow logs
 
@@ -27,7 +27,7 @@ show_help() {
     echo "  build-frontend     Build frontend image only"
     echo ""
     echo -e "${GREEN}Start Commands:${NC}"
-    echo "  start              Start infrastructure (indentiadb, redis)"
+    echo "  start              Start infrastructure (indentiadb)"
     echo "  start full         Start infrastructure + full app stack"
     echo "  start api          Start infrastructure + API only"
     echo ""
@@ -44,8 +44,8 @@ show_help() {
     echo "  format             Auto-format code"
     echo ""
     echo -e "${BLUE}Services:${NC}"
-    echo "  indentiadb, redis        - Infrastructure (local)"
-    echo "  api, worker, beat      - Backend services"
+    echo "  indentiadb        - Infrastructure (local)"
+    echo "  api      - Backend services"
     echo "  frontend               - React frontend"
     echo ""
     echo -e "${YELLOW}Note:${NC} Pulsar is configured externally via .env"
@@ -70,7 +70,7 @@ build_all() {
 
 build_backend() {
     echo -e "${GREEN}Building backend image...${NC}"
-    docker compose build api worker beat
+    docker compose build api
 }
 
 build_frontend() {
@@ -83,8 +83,8 @@ build_frontend() {
 # ============================================================================
 
 start_infra() {
-    echo -e "${GREEN}Starting infrastructure (indentiadb, redis)...${NC}"
-    docker compose up -d indentiadb redis
+    echo -e "${GREEN}Starting infrastructure (indentiadb)...${NC}"
+    docker compose up -d indentiadb
 
     echo ""
     echo -e "${YELLOW}Waiting for services to be healthy...${NC}"
@@ -97,20 +97,12 @@ start_infra() {
     done
     echo -e " ${GREEN}ready${NC}"
 
-    # Wait for redis
-    echo -n "Waiting for Redis..."
-    until docker compose exec -T redis redis-cli ping > /dev/null 2>&1; do
-        echo -n "."
-        sleep 1
-    done
-    echo -e " ${GREEN}ready${NC}"
 
     echo ""
     echo -e "${GREEN}Infrastructure started!${NC}"
     echo ""
     echo -e "${BLUE}Services running:${NC}"
     echo "  IndentiaDB: localhost:7001"
-    echo "  Redis:      localhost:6379"
     echo ""
 }
 

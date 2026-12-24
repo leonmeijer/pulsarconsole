@@ -126,15 +126,13 @@ class NotificationService:
             title=title,
         )
 
-        # A worker may read this record as soon as the task is queued.
+        # Commit each pending delivery and its queue entry with the notification.
+        from app.services.notification_channel import NotificationChannelService
+        service = NotificationChannelService(self.session)
+        for channel in await service.get_matching_channels(severity=notification.severity, notification_type=notification.type):
+            await service.create_delivery_record(notification_id=notification.id, channel_id=channel.id)
         await self.session.commit()
         await event_bus.publish("NOTIFICATIONS_UPDATED")
-
-        # Dispatch to external notification channels via Celery
-        from app.worker.tasks.notification_delivery import (
-            dispatch_notification_to_channels,
-        )
-        dispatch_notification_to_channels.delay(str(notification.id))
 
         return notification
 

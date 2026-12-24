@@ -6,7 +6,9 @@ metadata:
     app.kubernetes.io/name: pulsar-console
     app.kubernetes.io/component: api
 spec:
-  replicas: 2
+  replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: pulsar-console
@@ -28,7 +30,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: api
-          image: ghcr.io/leonmeijer/pulsar-console-api:v2.0.0
+          image: ghcr.io/leonmeijer/pulsar-console-api:v2.1.0
           imagePullPolicy: Always
           ports:
             - containerPort: 8000

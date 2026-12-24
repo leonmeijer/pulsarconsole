@@ -1,28 +1,13 @@
 """Aggregation computation tasks."""
 
-import asyncio
-from collections.abc import Coroutine
-from typing import Any, TypedDict
+from typing import TypedDict
 
 from app.core.database import worker_session_factory
 from app.core.logging import get_logger
-from app.core.redis import close_redis
 from app.models.stats import Aggregation, SubscriptionStats, TopicStats
 from app.repositories.stats import Measurements
-from app.worker.celery_app import celery_app
 
 logger = get_logger(__name__)
-
-
-def run_async(coro: Coroutine[Any, Any, int]) -> int:
-    """Run async coroutine in sync context."""
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        return loop.run_until_complete(coro)
-    finally:
-        loop.run_until_complete(close_redis())
-        loop.close()
 
 
 class Totals(TypedDict):
@@ -116,16 +101,3 @@ async def _compute_aggregations_async() -> int:
             for tenant, values in tenant_aggs.items()
         )
         return await measurements.publish(Aggregation, rows)
-
-
-@celery_app.task(bind=True, max_retries=3)  # type: ignore[untyped-decorator]
-def compute_aggregations(self: Any) -> dict[str, int]:
-    """Compute tenant and namespace aggregations."""
-    logger.info("Starting aggregation computation")
-    try:
-        count = run_async(_compute_aggregations_async())
-        logger.info("Aggregation computation completed", aggregations=count)
-        return {"aggregations": count}
-    except Exception as e:
-        logger.error("Aggregation computation failed", error=str(e))
-        raise self.retry(exc=e, countdown=10 * (self.request.retries + 1))

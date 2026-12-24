@@ -2,7 +2,7 @@
 # Pulsar Console - Development Makefile
 # =============================================================================
 
-.PHONY: help install dev-install lint format test run run-worker run-beat \
+.PHONY: help install dev-install lint format test run \
         docker-up docker-down docker-logs clean
 
 # Default target
@@ -16,8 +16,6 @@ help:
 	@echo ""
 	@echo "Development:"
 	@echo "  run            Run the FastAPI development server"
-	@echo "  run-worker     Run Celery worker"
-	@echo "  run-beat       Run Celery beat scheduler"
 	@echo "  run-frontend   Run the React development server"
 	@echo ""
 	@echo "Code Quality:"
@@ -52,12 +50,6 @@ dev-install:
 run:
 	cd backend && uv run --locked --extra dev uvicorn app.main:app --reload --port 8000
 
-run-worker:
-	cd backend && uv run --locked --extra dev celery -A app.worker.celery_app worker --loglevel=info
-
-run-beat:
-	cd backend && uv run --locked --extra dev celery -A app.worker.celery_app beat --loglevel=info
-
 run-frontend:
 	npm run dev
 
@@ -84,7 +76,7 @@ test-cov:
 # =============================================================================
 
 docker-up:
-	docker compose --profile standalone up -d indentiadb redis pulsar
+	docker compose --profile standalone up -d indentiadb pulsar
 
 docker-down:
 	docker compose --profile full --profile standalone down

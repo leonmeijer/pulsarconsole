@@ -10,7 +10,6 @@ resources:
   - serviceaccount.yaml
   - api-deployment.yaml
   - frontend-deployment.yaml
-  - worker-deployment.yaml
   - ingress.yaml
 
 commonLabels:

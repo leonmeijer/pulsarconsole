@@ -23,23 +23,6 @@ services:
     restart: unless-stopped
     networks: [storage]
 
-  # ==========================================================================
-  # Redis Cache
-  # ==========================================================================
-  redis:
-    image: ${REDIS_IMAGE:-redis:8-alpine}
-    ports:
-      - "127.0.0.1:6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-    networks:
-      - pulsar-console
 
   # ==========================================================================
   # Optional standalone broker for local development
@@ -85,13 +68,8 @@ services:
       - JWT_SECRET_KEY
       - ENCRYPTION_KEY
       - OIDC_CLIENT_SECRET
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/1
-      - CELERY_RESULT_BACKEND=redis://redis:6379/2
     depends_on:
       indentiadb:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/ready"]
@@ -103,90 +81,6 @@ services:
       pulsar-console:
         aliases: [pulsar-console-api]
       storage: {}
-    profiles:
-      - full
-
-  # ==========================================================================
-  # Celery Worker (Background Tasks)
-  # ==========================================================================
-  worker:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-      args:
-        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.15-slim}
-    entrypoint: []
-    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info"]
-    healthcheck:
-      test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping --destination celery@$$HOSTNAME --timeout 5"]
-      interval: 60s
-      timeout: 15s
-      start_period: 30s
-      retries: 3
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      # Override with docker-internal hostnames
-      - INDENTIADB_URL=http://indentiadb:7001
-      - INDENTIADB_NAMESPACE=${INDENTIADB_NAMESPACE:-pulsar-console}
-      - INDENTIADB_TOKEN
-      - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
-      - PULSAR_AUTH_TOKEN
-      - SECRET_KEY
-      - JWT_SECRET_KEY
-      - ENCRYPTION_KEY
-      - OIDC_CLIENT_SECRET
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/1
-      - CELERY_RESULT_BACKEND=redis://redis:6379/2
-    depends_on:
-      indentiadb:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
-    networks:
-      - pulsar-console
-      - storage
-    profiles:
-      - full
-
-  # ==========================================================================
-  # Celery Beat (Task Scheduler)
-  # ==========================================================================
-  beat:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-      args:
-        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.15-slim}
-    entrypoint: []
-    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info"]
-    healthcheck:
-      disable: true
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      # Override with docker-internal hostnames
-      - INDENTIADB_URL=http://indentiadb:7001
-      - INDENTIADB_NAMESPACE=${INDENTIADB_NAMESPACE:-pulsar-console}
-      - INDENTIADB_TOKEN
-      - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
-      - PULSAR_AUTH_TOKEN
-      - SECRET_KEY
-      - JWT_SECRET_KEY
-      - ENCRYPTION_KEY
-      - OIDC_CLIENT_SECRET
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/1
-      - CELERY_RESULT_BACKEND=redis://redis:6379/2
-    depends_on:
-      - worker
-    restart: unless-stopped
-    networks:
-      - pulsar-console
     profiles:
       - full
 
@@ -213,7 +107,6 @@ services:
 volumes:
   indentiadb_data:
   pulsar_data:
-  redis_data:
 
 networks:
   storage:

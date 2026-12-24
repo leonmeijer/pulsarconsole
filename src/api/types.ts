@@ -599,7 +599,6 @@ export interface HealthStatus {
   overall: "healthy" | "degraded" | "unhealthy";
   pulsar_connection: boolean;
   database_connection: boolean;
-  redis_connection: boolean;
   broker_count: number;
   unhealthy_brokers: number;
   last_check: string;

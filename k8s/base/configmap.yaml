@@ -19,7 +19,7 @@ data:
   # Server
   HOST: "0.0.0.0"
   PORT: "8000"
-  WORKERS: "2"
+  WORKERS: "1"
 
   # CORS
   CORS_ORIGINS: "*"

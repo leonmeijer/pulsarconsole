@@ -27,6 +27,7 @@ from app.models import (
     User,
     UserRole,
 )
+from app.worker.queue import Job
 
 T = TypeVar("T", bound=BaseModel)
 type Snapshot = dict[tuple[type[BaseModel], UUID], dict[str, Any]]
@@ -252,6 +253,15 @@ class GraphSession:
             insert = (
                 f'GRAPH {self.graph} {{ {guard} "{new_revision}" . {" ".join(after - before)} }}'
             )
+        # Queue and model mutations share one conditional SPARQL write.
+        # Jobs live outside the graph read on every request.
+        pending = [
+            Job.delivery(row.id).triple(self.store)
+            for row in self.find(NotificationDelivery, status="pending")
+            if (NotificationDelivery, row.id) not in self.original
+        ]
+        if pending:
+            insert += f" GRAPH {self.store.iri('jobs')} {{ {' '.join(pending)} }}"
         if self.audit:
             from app.repositories.audit import event_triples
 

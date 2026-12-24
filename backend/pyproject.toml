@@ -1,6 +1,6 @@
 [project]
 name = "pulsar-console-api"
-version = "2.0.0"
+version = "2.1.0"
 description = "Modern Pulsar Console API - FastAPI backend"
 requires-python = ">=3.12"
 license = "Apache-2.0"
@@ -14,14 +14,8 @@ dependencies = [
     "python-multipart>=0.0.37",
 
 
-    # Redis
-    "redis>=8.2.1",
-
     # HTTP Client (Pulsar Admin API)
     "httpx>=0.29.0",
-
-    # Background Tasks
-    "celery[redis]>=5.7.0",
 
     # Security
     "cryptography>=51.0.1",

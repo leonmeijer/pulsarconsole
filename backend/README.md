@@ -6,14 +6,12 @@ Modern FastAPI backend for Apache Pulsar Console.
 
 Use Python 3.15, uv and the BWS CLI. See the [root guide](../README.md#quick-start) for the v2 data migration and container configuration.
 
-Run from the repository root. Start the API, worker and scheduler in separate terminals. The [CE storage guide](../docs/indentiadb.md) describes the local endpoint on port 7001, production configuration and graph layout.
+Run from the repository root. Start a single API process. It also runs the scheduler. The [CE storage guide](../docs/indentiadb.md) describes the local endpoint on port 7001, production configuration and graph layout.
 
 ```bash
 bws run -- make docker-up
 make dev-install
 bws run -- make run
-bws run -- make run-worker
-bws run -- make run-beat
 ```
 
 ### API Documentation
@@ -66,7 +64,7 @@ backend/
 │   ├── services/            # Business logic
 │   │   ├── __init__.py
 │   │   ├── pulsar_admin.py  # Pulsar Admin API client
-│   │   ├── cache.py         # Redis cache service
+│   │   ├── cache.py         # Local TTL cache
 │   │   ├── environment.py
 │   │   ├── tenant.py
 │   │   ├── namespace.py
@@ -84,9 +82,9 @@ backend/
 │   │   ├── stats.py
 │   │   └── aggregation.py
 │   │
-│   ├── worker/              # Celery tasks
+│   ├── worker/              # Async background tasks
 │   │   ├── __init__.py
-│   │   ├── celery_app.py
+│   │   ├── scheduler.py
 │   │   └── tasks/
 │   │       ├── __init__.py
 │   │       ├── stats_collection.py
@@ -96,7 +94,6 @@ backend/
 │   ├── core/                # Core utilities
 │   │   ├── __init__.py
 │   │   ├── database.py      # Database connection
-│   │   ├── redis.py         # Redis connection
 │   │   ├── security.py      # Encryption utilities
 │   │   ├── logging.py       # Structured logging
 │   │   └── exceptions.py    # Custom exceptions

@@ -3,7 +3,7 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main, v2]
+    branches: [main, v2, v2.1]
 
 permissions:
   contents: read
@@ -50,15 +50,15 @@ jobs:
           import tomllib
           from pathlib import Path
           packages = {p["name"] for p in tomllib.loads(Path("uv.lock").read_text())["package"]}
-          assert packages.isdisjoint({"asyncpg", "psycopg", "psycopg2", "sqlalchemy", "alembic"})
+          assert packages.isdisjoint({"asyncpg", "psycopg", "psycopg2", "sqlalchemy", "alembic", "celery", "kombu", "redis"})
           PYTHON
           cd ..
           for base in docker-compose.yml docker-compose.prod.yml; do
             VERSION=v2-test INDENTIADB_URL=http://indentiadb:7001 INDENTIADB_TOKEN=fixture \
               SECRET_KEY=fixture ENCRYPTION_KEY=fixture JWT_SECRET_KEY=fixture \
-              docker compose -p v2-test --profile '*' -f "$base" -f docker-compose.migrated.yml config --format json |
-              jq -e '(. | tostring | test("postgres|alembic";"i") | not)
-                and ([.services.api,.services.worker,.services.beat] |
-                  all(.environment.INDENTIADB_URL and (.environment | has("DATABASE_URL") | not)))'
+              docker compose -p v2-test --profile '*' -f "$base" config --format json |
+              jq -e '(. | tostring | test("postgres|alembic|redis|celery";"i") | not)
+                and (.services | has("worker") or has("beat") | not)
+                and (.services.api.environment | .INDENTIADB_URL and (has("DATABASE_URL") | not))'
           done
       - run: uv run --locked --extra dev pytest

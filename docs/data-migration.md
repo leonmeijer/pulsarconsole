@@ -1,6 +1,6 @@
 # Migrate existing Pulsar Console data
 
-V2 stores Console data in IndentiaDB Community Edition. Redis still carries cache entries, queued tasks and results. The upgrade is offline. PostgreSQL runs only as an isolated import source.
+V2.1 stores Console data and background jobs in IndentiaDB Community Edition. For upgrades from v2.0 use the [storage guide](indentiadb.md). The upgrade is offline. PostgreSQL runs only as an isolated import source.
 
 For the stock PostgreSQL 16 and Redis 7 installation, use all steps below. If you have already upgraded to PostgreSQL 19 and Redis 8 with the v1 volume override, skip the staging script and go to **Import into CE** after stopping all writers and backing up the volumes. If your source already runs schema `008_notification_channels` on a different volume, use an isolated copy of that container for the import, and select the correct Redis volume when switching over. A fresh installation can use the normal quick start. For an external database, a shared PostgreSQL cluster, custom roles, tablespaces or custom Redis persistence, use the database operator's migration procedure.
 
@@ -39,16 +39,16 @@ Wait for the script to exit successfully and print both verified target names. S
 
 The printed backup directory contains `console.dump`, `source.sha256`, `restored.sha256` and `redis.tar`. Keep it outside version control. The digest files describe database contents before schema changes. The new volumes are `<project>_postgres_data_pg19` and `<project>_redis8_data`.
 
-**Keep both Compose files selected for all future starts, stops and upgrades.** The second file declares the migrated Redis volume as external. The v1 database is defined separately in the offline tooling only. Use the same project name every time. For a persistent setting, configure `COMPOSE_FILE` in your deployment environment and omit explicit `-f` arguments, which take precedence over that setting.
+Keep the staged Redis volume offline for legacy recovery only. Drain all old deliveries before the upgrade. The v2.1 API does not import pending legacy queue messages. Use the original Compose project name with the development or production Compose file alone.
 
 ## Import into CE
 
-Use Python 3.15 and uv. Start only the isolated PostgreSQL copy and the empty CE service. In production, set `COMPOSE_FILE=docker-compose.prod.yml:docker-compose.migrated.yml`, supply the v2 image tag, the protected `INDENTIADB_URL` and the matching `INDENTIADB_TOKEN` through BWS. Omit the local `up -d --wait indentiadb` line in production. The importer runs on the host. The default local URL is http://127.0.0.1:7001.
+Use Python 3.15 and uv. Start only the isolated PostgreSQL copy and the empty CE service. In production, set `COMPOSE_FILE=docker-compose.prod.yml`, supply the v2 image tag, the protected `INDENTIADB_URL` and the matching `INDENTIADB_TOKEN` through BWS. Omit the local `up -d --wait indentiadb` line in production. The importer runs on the host. The default local URL is http://127.0.0.1:7001.
 
 ```bash
 export COMPOSE_PROJECT_NAME=pulsarconsole
 base=docker-compose.yml  # use docker-compose.prod.yml for production
-export COMPOSE_FILE=$base:docker-compose.migrated.yml
+export COMPOSE_FILE=$base
 bws run -- docker compose up -d --wait indentiadb
 bws run -- docker compose -f "$base" -f migration/compose.source.yml --profile migration up -d --wait postgres
 source_id=$(bws run -- docker compose -f "$base" -f migration/compose.source.yml --profile migration ps -q postgres)
@@ -72,7 +72,7 @@ export INDENTIADB_NAMESPACE=console-import-01
 For development on macOS or Linux, use the following commands. Include `--profile standalone` if you also run the bundled Pulsar broker.
 
 ```bash
-export COMPOSE_FILE=docker-compose.yml:docker-compose.migrated.yml
+export COMPOSE_FILE=docker-compose.yml
 bws run -- docker compose --profile full up -d --build
 bws run -- docker compose --profile full ps -a
 curl --fail http://localhost:8001/ready
@@ -81,19 +81,19 @@ curl --fail http://localhost:8001/ready
 For production on Linux, use the production file.
 
 ```bash
-export COMPOSE_FILE=docker-compose.prod.yml:docker-compose.migrated.yml
+export COMPOSE_FILE=docker-compose.prod.yml
 bws run -- docker compose up -d
 bws run -- docker compose ps -a
 curl --fail http://localhost:8000/ready
 ```
 
-Check that all three readiness checks are true, inspect existing environments, permissions, history and notifications, and test a saved broker connection. Check worker health and task processing before reopening traffic. Redis expirations continue during downtime. Workers and scheduled tasks can write as soon as they start.
+Check that all three readiness checks are true, inspect existing environments, permissions, history and notifications, and test a saved broker connection. Check scheduler health and task processing before reopening traffic. Scheduled tasks can write as soon as the API starts.
 
 ## Failure and rollback
 
 On error, keep traffic closed. The script refuses to overwrite an existing target. Treat any target from an unsuccessful run as incomplete. Inspect the error, retain the backups and move incomplete data aside under your normal recovery procedure before retrying. Never delete the source volumes.
 
-Before new writes, roll back by stopping the upgraded stack with the override still selected, unsetting `COMPOSE_FILE` and starting the previous release with its original Compose file, project name, PostgreSQL 16 and Redis 7 volumes. If the new stack has accepted writes or consumed tasks, freeze both sides and reconcile the changes first. Reverting directly can lose new data or replay tasks.
+Before new writes, roll back by stopping the upgraded stack, unsetting `COMPOSE_FILE` and starting the previous release with its original Compose file, project name, PostgreSQL 16 and Redis 7 volumes. If the new stack has accepted writes or consumed tasks, freeze both sides and reconcile the changes first. Reverting directly can lose new data or replay tasks.
 
 ## Rehearse on isolated fixtures
 

@@ -121,11 +121,13 @@ Instantly find topics, subscriptions, consumers, and brokers.
 
 ### Prerequisites
 
-Use Node.js 26 LTS, Python 3.15, uv, Docker Compose v2.24 or newer and the Bitwarden Secrets Manager CLI. The development stack includes IndentiaDB Community Edition and Redis 8. The optional `standalone` profile runs Pulsar 5.0.2.
+Use Node.js 26 LTS, Python 3.15, uv, Docker Compose v2.24 or newer and the Bitwarden Secrets Manager CLI. The development stack includes IndentiaDB Community Edition. One API process handles scheduled work and notifications. The optional `standalone` profile runs Pulsar 5.0.2.
 
 ### Upgrading an existing installation
 
-**Before starting the new images**, follow the [Compose data migration guide](docs/data-migration.md) for the offline move to IndentiaDB CE. The guide covers PostgreSQL 16 → 19 staging and Redis 7 → 8, as well as installations already at the final v1 schema. It verifies the imported data before switching namespaces. Retain the original volumes and the same BWS encryption key. Use the `docker-compose.migrated.yml` override on every subsequent Compose invocation for that installation. Never use `down -v` as an upgrade step.
+For v2.0, drain the old task queue and stop all old writers before starting v2.1 with the same CE volume, namespace and encryption key. Retain the old volumes for rollback. Remove the old Compose volume override. The [storage guide](docs/indentiadb.md) covers restart behavior and delivery guarantees.
+
+For v1, follow the [offline migration guide](docs/data-migration.md) and verify the imported data before switching namespaces. Never use `down -v` as an upgrade step.
 
 The frontend now listens on container port 8080. The Compose URL stays at http://localhost:3000. Release images come from GHCR. Set `VERSION` to a published tag containing these changes before using production Compose.
 
@@ -140,7 +142,7 @@ bws run -- make docker-up
 bws run -- make run
 ```
 
-The backend defaults to the local CE endpoint at http://127.0.0.1:7001. The first start initializes the graph automatically. See [CE storage and recovery](docs/indentiadb.md). In a second terminal run `npm run dev` and open http://localhost:5173. To use an external broker, start only `bws run -- docker compose up -d indentiadb redis` and configure `PULSAR_ADMIN_URL`.
+The backend defaults to the local CE endpoint at http://127.0.0.1:7001. The first start initializes the graph automatically. See [CE storage and recovery](docs/indentiadb.md). In a second terminal run `npm run dev` and open http://localhost:5173. To use an external broker, start only `bws run -- docker compose up -d indentiadb` and configure `PULSAR_ADMIN_URL`.
 
 ### Full stack in Docker
 
@@ -148,7 +150,7 @@ The backend defaults to the local CE endpoint at http://127.0.0.1:7001. The firs
 bws run -- docker compose --profile standalone --profile full up -d --build
 ```
 
-Open http://localhost:3000. The API is on http://localhost:8001. Check `/ready` for connectivity to the database, Redis and Pulsar. For an external broker omit `--profile standalone` and point `PULSAR_ADMIN_URL` at a host reachable from the containers. Auto-provisioning only runs for an empty environment list. To add a connection later, open **Environment → Add Environment**, enter the admin URL and credentials, then use **Test** and **Create**.
+Open http://localhost:3000. The API is on http://localhost:8001. Check `/ready` for database, scheduler and Pulsar health. For an external broker omit `--profile standalone` and point `PULSAR_ADMIN_URL` at a host reachable from the containers. Auto-provisioning only runs for an empty environment list. To add a connection later, open **Environment → Add Environment**, enter the admin URL and credentials, then use **Test** and **Create**.
 
 ### Checks and toolchain
 
@@ -520,7 +522,7 @@ curl -H "Authorization: Bearer <token>" \
 | `INDENTIADB_NAMESPACE` | Prefix for the installation’s graphs | `pulsar-console` |
 | `INDENTIADB_TOKEN` | Bearer token from BWS for the protected endpoint | — |
 | `INDENTIADB_TIMEOUT` | HTTP timeout in seconds | `30` |
-| `REDIS_URL` | Redis connection string | — |
+| `WORKERS` | Single API process including the scheduler | `1` |
 | `JWT_SECRET_KEY` | JWT signing key | — |
 | `OIDC_ENABLED` | Enable OIDC authentication | `false` |
 | `OIDC_ISSUER_URL` | OIDC provider URL | — |
@@ -550,8 +552,8 @@ See `backend/.env.example` for the complete list.
 ### Backend
 - Python 3.15 with FastAPI
 - IndentiaDB Community Edition via asynchronous SPARQL queries and updates
-- Redis for caching
-- Celery for background tasks
+- Bounded in-process cache and session rate limits
+- Asyncio jobs with persistent IndentiaDB CE scheduling and retries
 
 ## Project Structure
 
@@ -570,7 +572,7 @@ pulsarconsole/
 │   │   ├── repositories/ # Data access layer
 │   │   ├── models/       # Database models
 │   │   ├── middleware/   # Auth & RBAC middleware
-│   │   └── worker/       # Celery tasks
+│   │   └── worker/       # Asyncio jobs
 │   └── tests/             # API and CE integration tests
 ├── migration/             # Offline v1 import tools
 ├── docker-compose.yml     # Development setup
