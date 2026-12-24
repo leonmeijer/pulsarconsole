@@ -7,6 +7,10 @@ Find a growing backlog, open the affected topic and inspect messages without con
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.1-3178c6.svg)
 ![Python](https://img.shields.io/badge/Python-3.15-3776ab.svg)
 
+[Quick start](#quick-start) · [Screenshots](#screenshots) · [Send a message](#send-a-message) · [Knowledge graph](#operational-knowledge-graph)
+
+[![Pulsar Console dashboard with cluster health, message rates and the largest topic backlogs](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png)
+
 ## What is Pulsar Console?
 
 **Pulsar Console** is a comprehensive web-based management interface for [Apache Pulsar](https://pulsar.apache.org/), the cloud-native distributed messaging and streaming platform. It provides DevOps teams, developers, and platform engineers with an intuitive way to:
@@ -142,51 +146,101 @@ works without AI.
 
 ## Screenshots
 
-### Dashboard
-Real-time cluster overview with health status, message throughput, and resource usage.
+The examples follow orders through a local Pulsar cluster with sample traffic. Select an image to see the full-size capture.
 
-![Dashboard](docs/screenshots/dashboard.png)
+### Topic detail
 
-### Pulsar Authentication
-Comprehensive management of Pulsar authentication and authorization.
+Open `shop/orders/order-created` to compare incoming and outgoing traffic. The subscription table shows which consumer group is falling behind.
 
-| Status Dashboard | Configuration Guide |
-|-----------------|---------------------|
-| ![Auth Status](docs/screenshots/auth-status.png) | ![Auth Guide](docs/screenshots/auth-guide.png) |
+[![Topic throughput and the backlog for each order-created subscription](docs/screenshots/topic-detail.png)](docs/screenshots/topic-detail.png)
 
-### Available Themes
-Pulsar Console comes with a variety of modern themes to suit your preference.
+<details>
+<summary>Find a topic and inspect a message</summary>
 
-| Pulsar Dark (Default) | Pulsar Light |
-|-----------------------|--------------|
-| ![Pulsar Dark](docs/screenshots/theme-pulsar-dark.png) | ![Pulsar Light](docs/screenshots/theme-pulsar-light.png) |
+Search for `order` to find related topics across namespaces.
 
-| Slate Dark | Slate Light |
-|------------|-------------|
-| ![Slate Dark](docs/screenshots/theme-slate-dark.png) | ![Slate Light](docs/screenshots/theme-slate-light.png) |
+[![Global search results for order, including order-created and order-shipped](docs/screenshots/global-search.png)](docs/screenshots/global-search.png)
 
-| Midnight | Obsidian |
-|----------|----------|
-| ![Midnight](docs/screenshots/theme-midnight.png) | ![Obsidian](docs/screenshots/theme-obsidian.png) |
+Choose **Browse** on the topic and expand a JSON payload. Browsing leaves the subscription cursor in place.
 
-| Charcoal | Snowlight |
-|----------|-----------|
-| ![Charcoal](docs/screenshots/theme-charcoal.png) | ![Snowlight](docs/screenshots/theme-snowlight.png) |
+[![Message browser showing an expanded order with its key, item count, total and currency](docs/screenshots/message-browser.png)](docs/screenshots/message-browser.png)
 
-### Topic Detail
-Detailed topic view with statistics, subscriptions, and message browser.
+</details>
 
-![Topic Detail](docs/screenshots/topic-detail.png)
+### Message composer
 
-### Audit Logs
-Track all management operations with filtering and export capabilities.
+In **Send message**, review the saved schema beside the payload, set a message key and choose **Validate**. The editor enables sending once the message passes validation.
 
-![Audit Logs](docs/screenshots/audit-logs.png)
+[![An order with three items passes validation against the saved topic schema](docs/screenshots/message-composer.png)](docs/screenshots/message-composer.png)
 
-### Global Search
-Instantly find topics, subscriptions, consumers, and brokers.
+<details>
+<summary>Define a JSON Schema, use suggestions and correct an invalid field</summary>
 
-![Global Search](docs/screenshots/global-search.png)
+Open **JSON Schema** on the topic. This example requires an order ID, at least one item and a currency.
+
+[![Topic schema editor defining orderId, items and currency for order-created](docs/screenshots/topic-schema.png)](docs/screenshots/topic-schema.png)
+
+Press **Ctrl+Space** in the message body to see which fields the schema expects.
+
+[![The JSON editor suggests the three required fields](docs/screenshots/schema-suggestions.png)](docs/screenshots/schema-suggestions.png)
+
+Setting `items` to `0` violates the minimum. The editor marks the line and reports the field path. Correct the value and validate again.
+
+[![The editor highlights line 3 and explains why zero items is invalid](docs/screenshots/validation-error.png)](docs/screenshots/validation-error.png)
+
+</details>
+
+<details>
+<summary>Review an AI draft against a registered Pulsar schema</summary>
+
+The [optional AI assistant](#optional-ai-drafts) uses the topic schema and your instructions. This example uses a local test endpoint that returns a fixed sample order. You can edit and validate the draft before sending it.
+
+[![Draft for order ORD-1042 beside the registered JSON schema and the AI instructions](docs/screenshots/ai-draft.png)](docs/screenshots/ai-draft.png)
+
+</details>
+
+### Operational knowledge graph
+
+In [Knowledge Graph](#explore-the-operational-knowledge-graph), select `order-created` to trace its producers, subscriptions and consumers. The side panel shows the topic’s traffic and backlog.
+
+[![Topology of order-created with its broker, namespace, producers, subscriptions and consumers](docs/screenshots/knowledge-graph.png)](docs/screenshots/knowledge-graph.png)
+
+<details>
+<summary>Inspect the developer role and its permissions</summary>
+
+Switch to **Access** and select `developer` to follow each explicit grant to its resource scope.
+
+[![Access graph connecting the developer role to permissions and their resource scopes](docs/screenshots/graph-access.png)](docs/screenshots/graph-access.png)
+
+</details>
+
+### Administration and themes
+
+<details>
+<summary>Review audit events and Pulsar authentication</summary>
+
+[![Audit log with message creation events for the sample order topics](docs/screenshots/audit-logs.png)](docs/screenshots/audit-logs.png)
+
+| Authentication status | Configuration guide |
+| --- | --- |
+| [![Pulsar authentication status and pre-flight checks](docs/screenshots/auth-status.png)](docs/screenshots/auth-status.png) | [![Authentication guide with broker configuration options](docs/screenshots/auth-guide.png)](docs/screenshots/auth-guide.png) |
+
+</details>
+
+<details>
+<summary>Compare all eight themes on the same topic list</summary>
+
+| Pulsar Dark | Pulsar Light |
+| --- | --- |
+| [![Orders in Pulsar Dark](docs/screenshots/theme-pulsar-dark.png)](docs/screenshots/theme-pulsar-dark.png) | [![Orders in Pulsar Light](docs/screenshots/theme-pulsar-light.png)](docs/screenshots/theme-pulsar-light.png) |
+| **Slate Dark** | **Slate Light** |
+| [![Orders in Slate Dark](docs/screenshots/theme-slate-dark.png)](docs/screenshots/theme-slate-dark.png) | [![Orders in Slate Light](docs/screenshots/theme-slate-light.png)](docs/screenshots/theme-slate-light.png) |
+| **Midnight** | **Obsidian** |
+| [![Orders in Midnight](docs/screenshots/theme-midnight.png)](docs/screenshots/theme-midnight.png) | [![Orders in Obsidian](docs/screenshots/theme-obsidian.png)](docs/screenshots/theme-obsidian.png) |
+| **Charcoal** | **Snowlight** |
+| [![Orders in Charcoal](docs/screenshots/theme-charcoal.png)](docs/screenshots/theme-charcoal.png) | [![Orders in Snowlight](docs/screenshots/theme-snowlight.png)](docs/screenshots/theme-snowlight.png) |
+
+</details>
 
 ## Quick Start
 
