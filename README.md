@@ -1,27 +1,22 @@
 # Pulsar Console
 
-Find a growing backlog, open the affected topic and inspect messages without consuming them. Run Pulsar Console on its own or [embed it in a workspace](docs/workspace.md).
+Track a growing backlog, open the affected Apache Pulsar topic and inspect messages without consuming them. Describe an event in plain language to [draft a JSON Schema and a matching test message](#ai-assistant). Run Pulsar Console on its own or [embed it in a workspace](docs/workspace.md).
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
+[![Checks](https://github.com/leonmeijer/pulsarconsole/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/leonmeijer/pulsarconsole/actions/workflows/checks.yml)
+[![Star on GitHub](https://img.shields.io/badge/Star%20on%20GitHub-24292f?logo=github&logoColor=white)](https://github.com/leonmeijer/pulsarconsole)
 ![React](https://img.shields.io/badge/React-19-61dafb.svg)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.1-3178c6.svg)
 ![Python](https://img.shields.io/badge/Python-3.15-3776ab.svg)
 
-[Quick start](#quick-start) · [Screenshots](#screenshots) · [Send a message](#send-a-message) · [Knowledge graph](#operational-knowledge-graph)
+[Quick start](#quick-start) · [Screenshots](#screenshots) · [Send a message](#send-a-message) · [AI assistant](#ai-assistant) · [Knowledge graph](#explore-the-operational-knowledge-graph) · [Upgrading](#upgrading-an-existing-installation)
 
 [![Pulsar Console dashboard with cluster health, message rates and the largest topic backlogs](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png)
 
 ## What is Pulsar Console?
 
-**Pulsar Console** is a comprehensive web-based management interface for [Apache Pulsar](https://pulsar.apache.org/), the cloud-native distributed messaging and streaming platform. It provides DevOps teams, developers, and platform engineers with an intuitive way to:
+Pulsar Console is a web interface for [Apache Pulsar](https://pulsar.apache.org/). Switch between clusters, manage tenants and namespaces, inspect subscriptions and follow a backlog from the dashboard to individual messages.
 
-- **Monitor** cluster health, message throughput, and broker status in real-time
-- **Manage** tenants, namespaces, topics, and subscriptions through a visual interface
-- **Debug** message flow by browsing messages without consuming them
-- **Administer** user access with role-based permissions
-- **Operate** multiple Pulsar clusters (dev, staging, production) from a single dashboard
-
-Unlike the basic Pulsar Manager, Pulsar Console offers a modern dark-themed UI, real-time updates, global search, and enterprise features like OIDC authentication and granular RBAC.
+On a persistent topic, save a JSON Schema for your team and use it for autocomplete and validation in **Send message**. An optional AI assistant can draft both the schema and sample messages. You decide what to save and publish.
 
 ## What changed in v2.2
 
@@ -80,7 +75,9 @@ The dashboard checks **Pulsar**, **IndentiaDB** and **Scheduler**. If it still s
 ### Message Operations
 | Feature | Description |
 |---------|-------------|
-| **Send message** | Compose text or JSON, validate against a schema and optionally draft with an OpenAI-compatible model |
+| **Topic schemas** | Share a JSON Schema with your team and get field suggestions and validation while composing messages |
+| **[AI assistant](#ai-assistant)** | Turn a description into a JSON Schema, refine it and draft example messages with an OpenAI-compatible model |
+| **Send message** | Compose text or JSON, validate the payload and publish to a persistent topic |
 | **Message Browser** | Inspect messages in subscriptions without consuming them |
 | **Message Details** | View payload, properties, publish time, and message metadata |
 | **Backlog Management** | Clear backlogs, skip messages, seek to timestamp |
@@ -95,10 +92,20 @@ You need **produce** permission for the topic when RBAC is enabled.
 2. Select **Validate**. Editing the message, key, properties or schema invalidates the check.
 3. Choose **Send message** once. The API reads the current schema again and revalidates the input. A successful response shows the broker's message ID. If delivery is uncertain, check **Browse** before trying again.
 
+**Save a schema for everyone on a topic.** On the topic page, select **JSON Schema**,
+paste a definition or choose **Use example schema**, then select **Save schema**.
+This requires topic **write** permission when RBAC is enabled. The Console stores one
+schema per environment and persistent topic in IndentiaDB. Open the same dialog to
+edit or remove it. Other Pulsar clients and the broker registry are unchanged.
+
+**Send message** automatically uses the saved schema for autocomplete, validation and
+optional AI drafts. Press **Ctrl+Space** for suggestions and **Tab** to accept one.
+After a schema change, select **Refresh schema** and validate the message again.
+
 | Topic registry | Input and validation |
 | --- | --- |
-| No schema or STRING | Enter UTF-8 text or choose **JSON**. Paste an optional JSON Schema to check this draft only. **Use example schema** requires an integer `id`, so `{"id":42}` passes and `{"id":"42"}` fails. |
-| JSON or AVRO | Use JSON input. The editor displays the registered version and definition. For an Avro record, include each declared field. Pulsar encodes the message for that version. |
+| No schema or STRING | A saved Console schema requires JSON. Without one, enter text or choose **JSON** and optionally paste a schema for this draft. **Use example schema** requires an integer `id`, so `{"id":42}` passes and `{"id":"42"}` fails. |
+| JSON or AVRO | The broker schema takes precedence. The editor displays the registered version and definition. For an Avro record, include each declared field. Pulsar encodes the message for that version. |
 | Other types | Sending is disabled. |
 
 The composer does not register schemas. Schema references must resolve locally.
@@ -106,18 +113,39 @@ The configured Pulsar HTTP endpoint must expose the WebSocket producer at `/ws/v
 for topics without a schema and the REST producer at `/topics/persistent` for registered schemas.
 The Console does not automatically retry a publish.
 
-#### Optional AI drafts
+#### AI assistant
 
-Set `OPENAI_BASE_URL` (including the API prefix, e.g. `http://llm:8000/v1`) and
-`OPENAI_MODEL` on the **API** service. If the endpoint requires authentication, inject
-`OPENAI_API_KEY` via Bitwarden Secrets Manager. Keep only a `bws://<SECRET_ID>` reference
-in local configuration. Recreate the API with `bws run -- docker compose up -d --force-recreate api`.
+Try both tools on a persistent topic with no registered schema or a STRING schema. The assistant is optional. Autocomplete, validation and manual editing work without a model.
 
-**Generate draft** calls the configured model's `/chat/completions` endpoint with your
-instructions and the selected schema. Check that the model may receive both. The Console
-excludes existing messages, the editor body, key and properties. Review and edit the result,
-then validate and send it yourself. Without a configured model and endpoint, the editor
-works without AI.
+**Create a topic schema**
+
+1. Open **JSON Schema → AI assistant**. Describe the event in your own language. For example, “Require a string called orderId and a status of new, paid or shipped.”
+2. Select **Generate schema**. The API checks the proposed JSON Schema and its local references before showing it. To change it, enter “Add an optional delivery date” and select **Refine schema**.
+3. Choose **Use schema** to review and edit the proposal, then **Save schema** to share it on this topic. **Back to editor** discards the proposal. With RBAC enabled, you need topic **write** permission.
+
+**Draft a test message**
+
+1. Open **Send message → AI draft**. Enter “Create a paid order with orderId ORD-1042” and select **Generate draft**. The model uses the active schema when available. If you already entered a body, **Replace body with AI draft** overwrites it.
+2. Review the result, for example `{"orderId":"ORD-1042","status":"paid"}`. Edit it if needed, select **Validate**, then **Send message** to publish. With RBAC enabled, you need topic **produce** permission.
+
+**What goes to the model?** The API sends your instructions and the selected schema, when present. In the schema assistant, clear **Include current schema** or **Include this proposal** to send just your instructions. The Console excludes existing topic messages, the editor body, key and properties. Only include information your model provider is allowed to receive.
+
+**Enable the assistant**
+
+Configure the API service with an OpenAI-compatible endpoint that supports `/chat/completions` and JSON object responses for schema generation. Use a URL reachable from the API container.
+
+```dotenv
+OPENAI_BASE_URL=http://llm:8000/v1
+OPENAI_MODEL=your-model
+```
+
+If the endpoint requires authentication, inject `OPENAI_API_KEY` through Bitwarden Secrets Manager. Keep only a `bws://<SECRET_ID>` reference in local configuration. For a private certificate authority, mount a trusted PEM bundle read-only and set `OPENAI_CA_BUNDLE` to its path inside the container.
+
+Recreate the API in the Docker development stack and reopen the topic.
+
+```bash
+bws run -- docker compose --profile full up -d --force-recreate api
+```
 
 ### Security & Access Control
 | Feature | Description |
@@ -193,7 +221,7 @@ Setting `items` to `0` violates the minimum. The editor marks the line and repor
 <details>
 <summary>Review an AI draft against a registered Pulsar schema</summary>
 
-The [optional AI assistant](#optional-ai-drafts) uses the topic schema and your instructions. This example uses a local test endpoint that returns a fixed sample order. You can edit and validate the draft before sending it.
+The [optional AI assistant](#ai-assistant) uses the topic schema and your instructions. This example uses a local test endpoint that returns a fixed sample order. You can edit and validate the draft before sending it.
 
 [![Draft for order ORD-1042 beside the registered JSON schema and the AI instructions](docs/screenshots/ai-draft.png)](docs/screenshots/ai-draft.png)
 
@@ -441,7 +469,7 @@ Use a static JWT token for authentication. This is the most common setup.
 ```yaml
 # Environment settings in UI
 Auth Mode: token
-Token: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...
+Token: <pulsar-token>
 ```
 
 **Generating a Pulsar token:**
@@ -474,7 +502,7 @@ For managing Pulsar authentication settings (enabling/disabling auth, managing p
 
 ```yaml
 # Environment settings in UI
-Superuser Token: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...
+Superuser Token: <pulsar-superuser-token>
 ```
 
 This token is used for privileged operations like:
@@ -655,6 +683,10 @@ curl -H "Authorization: Bearer <token>" \
 | `BROKER_STATS_INTERVAL` | Broker collection interval in seconds | `60` |
 | `AGGREGATION_INTERVAL` | Tenant and namespace aggregation interval in seconds | `30` |
 | `WORKERS` | Single API process including the scheduler | `1` |
+| `OPENAI_BASE_URL` | Base URL including the API prefix for the [AI assistant](#ai-assistant) | — |
+| `OPENAI_MODEL` | Model ID for schema and message drafts | — |
+| `OPENAI_API_KEY` | Optional bearer token injected by BWS | — |
+| `OPENAI_CA_BUNDLE` | Optional path to a trusted PEM bundle in the API container | System trust store |
 | `JWT_SECRET_KEY` | JWT signing key | — |
 | `OIDC_ENABLED` | Enable OIDC authentication | `false` |
 | `OIDC_ISSUER_URL` | OIDC provider URL | — |
@@ -715,11 +747,11 @@ pulsarconsole/
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+If Pulsar Console is useful to you, [give it a star on GitHub](https://github.com/leonmeijer/pulsarconsole). To report a bug or propose a change, [open an issue](https://github.com/leonmeijer/pulsarconsole/issues/new). Include your Console and Pulsar versions and the steps to reproduce the behavior. Screenshots help with UI issues. See [checks and toolchain](#checks-and-toolchain) before opening a pull request.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+The project has historically been described as MIT-licensed. The [backend package metadata](backend/pyproject.toml) declares Apache-2.0. The repository currently has no root license file.
 
 ## Acknowledgments
 
