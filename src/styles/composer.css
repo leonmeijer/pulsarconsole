@@ -71,3 +71,35 @@
 @media (max-width: 920px) {
   .pc-compose-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.pc-schema-modal {
+  position: fixed;
+  z-index: 51;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(680px, calc(100vw - 24px));
+  max-height: 92dvh;
+  overflow-y: auto;
+  gap: 12px;
+  padding: clamp(14px, 3vw, 24px);
+  border-radius: 14px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  box-shadow: 0 16px 70px #0004;
+}
+.pc-schema-modal :is(h2, button) { display: flex; align-items: center; gap: 8px; }
+.pc-schema-modal .pc-json .cm-editor { height: clamp(200px, 40dvh, 480px); }
+.pc-schema-modal button.pc-schema-ai:not(.pc-back), .pc-schema-assistant {
+  border: 1px solid color-mix(in srgb, var(--primary) 36%, var(--border));
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+.pc-schema-ai, .pc-schema-assistant label svg { color: var(--primary); }
+.pc-schema-assistant { padding: 14px; border-radius: 10px; display: grid; gap: 10px; min-width: 0; }
+.pc-schema-assistant label { display: flex; align-items: center; gap: 8px; }
+.pc-schema-assistant textarea { font: inherit; line-height: 1.5; }
+.pc-schema-assistant .pc-schema-include input { width: 15px; height: 15px; accent-color: var(--primary); }
+.pc-schema-assistant p { font-size: 12px; flex: 1 1 220px; }
+.pc-schema-modal .pc-schema-assistant + strong + pre { max-height: 28dvh; }

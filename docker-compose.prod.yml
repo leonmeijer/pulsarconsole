@@ -40,6 +40,7 @@ services:
       - OPENAI_BASE_URL
       - OPENAI_MODEL
       - OPENAI_API_KEY
+      - OPENAI_CA_BUNDLE
       - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
       - PULSAR_AUTH_TOKEN=${PULSAR_AUTH_TOKEN:-}
       - WORKERS=1

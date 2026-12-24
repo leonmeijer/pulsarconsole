@@ -1,0 +1,65 @@
+.pc-json {
+  min-width: 0;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.pc-json:focus-within { border-color: var(--primary); }
+.pc-json-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px;
+  background: var(--muted);
+  border-bottom: 1px solid var(--border);
+  border-radius: 8px 8px 0 0;
+}
+.pc-composer .pc-json-bar button:not(.pc-back) {
+  border: 0;
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 28px;
+  gap: 6px;
+}
+.pc-json-bar kbd { font: 11px ui-monospace, monospace; color: var(--muted-foreground); }
+.pc-json .cm-editor { height: clamp(210px, 30vh, 390px); font-size: 14px; }
+.pc-json .cm-editor.cm-focused, .pc-json .cm-content:focus-visible { outline: none; }
+.pc-json .cm-scroller { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; line-height: 1.65; }
+.pc-json .cm-content { padding: 10px 0; caret-color: var(--foreground); }
+.pc-json .cm-line { padding: 0 10px; }
+.pc-json .cm-placeholder { color: var(--muted-foreground); }
+.pc-json .cm-gutters {
+  background: transparent;
+  color: var(--muted-foreground);
+  border-color: var(--border);
+  font-size: 12px;
+  padding-left: 4px;
+}
+.pc-json .cm-tooltip {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  box-shadow: 0 8px 24px #0002;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pc-json .cm-tooltip-autocomplete > ul { max-height: 190px; max-width: min(440px, 73vw); }
+.pc-json .cm-tooltip-autocomplete > ul > li { padding: 4px 9px; }
+.pc-json .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.pc-json .cm-completionDetail { font: 12px system-ui; opacity: .8; margin-left: 12px; }
+.pc-json .cm-completionInfo { font: 13px/1.5 system-ui; padding: 10px; }
+.pc-json-issue {
+  color: var(--destructive);
+  font-size: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .pc-json-bar kbd { display: none; }
+  .pc-json .cm-editor { font-size: 16px; }
+}

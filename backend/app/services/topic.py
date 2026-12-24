@@ -5,12 +5,13 @@ import re
 from typing import Any
 
 from app.core.database import GraphSession
-
+from app.core.events import event_bus
 from app.core.exceptions import DependencyError, NotFoundError, ValidationError
 from app.core.logging import get_logger
-from app.core.events import event_bus
 from app.repositories.stats import TopicStatsRepository
+from app.repositories.topic_schema import TopicSchemas
 from app.services.cache import CacheService
+from app.services.message_producer import topic_path
 from app.services.pulsar_admin import PulsarAdminService
 
 logger = get_logger(__name__)
@@ -392,6 +393,10 @@ class TopicService:
 
         # Delete topic
         await self.pulsar.delete_topic(tenant, namespace, topic, persistent, force)
+        if persistent and self.pulsar.environment_id:
+            await TopicSchemas(
+                self.session.store, self.pulsar.environment_id, topic_path(tenant, namespace, topic)
+            ).clear()
 
         # Invalidate caches
         env_id = self.pulsar.environment_id or "default"

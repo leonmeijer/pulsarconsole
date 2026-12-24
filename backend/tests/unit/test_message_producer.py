@@ -11,7 +11,7 @@ from fastapi import HTTPException
 
 from app.api.v1 import producer
 from app.services import message_producer as service
-from app.services.message_validation import validate
+from app.services.message_validation import check_schema, validate
 
 RECORD = '{"type":"record","name":"Event","fields":[{"name":"id","type":"int"}]}'
 SPEC = '{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}'
@@ -60,6 +60,18 @@ def test_nested_record_and_schema_references():
     validate("4", '{"$defs":{"n":{"type":"integer"}},"$ref":"#/$defs/n"}', False)
 
 
+def test_saved_schema_accepts_local_and_recursive_references_only():
+    check_schema(
+        {
+            "$defs": {"id": {"type": "integer"}},
+            "properties": {"id": {"$ref": "#/$defs/id"}, "child": {"$ref": "#"}},
+        }
+    )
+    for ref in ("#/$defs/missing", "https://example.invalid/schema"):
+        with pytest.raises(ValueError, match="resolve locally"):
+            check_schema({"properties": {"id": {"$ref": ref}}})
+
+
 async def test_schemaless_and_unsupported_formats():
     msg = service.Message(payload="café", revision="v3", mode="text")
     assert await service.validate_message(schema("NONE", None), msg) == 5
@@ -95,6 +107,13 @@ async def test_approval_is_scoped_to_environment_and_topic(monkeypatch):
     )
     roles.check_permission.return_value = True
     assert await producer.authorize_topic(*args) == PATH
+    roles.check_permission.return_value = False
+    with pytest.raises(HTTPException) as denied:
+        await producer.authorize_schema(*args)
+    assert denied.value.status_code == 403
+    roles.check_permission.assert_awaited_with(
+        user.id, env.id, producer.PermissionAction.write, producer.ResourceLevel.topic, PATH
+    )
 
 
 async def test_publish_checks_current_schema_and_audits_metadata_only(monkeypatch):
@@ -105,10 +124,10 @@ async def test_publish_checks_current_schema_and_audits_metadata_only(monkeypatc
     msg = service.Message(payload='{"id":42}', mode="json", revision="v3")
     for changes, status in [({"revision": "v2"}, 409), ({"payload": "{}"}, 422)]:
         with pytest.raises(HTTPException) as exc:
-            await producer.send(PATH, None, msg.model_copy(update=changes), audit, {})
+            await producer.send(PATH, None, None, msg.model_copy(update=changes), audit, {})
         assert exc.value.status_code == status
     send.assert_not_awaited()
-    assert await producer.send(PATH, None, msg, audit, {}) == {"message_id": "1:2:3"}
+    assert await producer.send(PATH, None, None, msg, audit, {}) == {"message_id": "1:2:3"}
     send.assert_awaited_once()
     assert msg.payload not in str(audit.log_create.call_args)
 
@@ -158,3 +177,38 @@ async def test_missing_acknowledgement_is_never_retried():
         with pytest.raises(HTTPException, match="acknowledge"):
             await service.publish(pulsar, PATH, schema(), msg)
     assert len(calls) == 1
+
+
+async def test_schema_generation_uses_selected_context_and_validates_proposals(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://model.test/v1")
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture-key")
+    monkeypatch.delenv("OPENAI_CA_BUNDLE", raising=False)
+    info = schema("NONE", None)
+    request = service.SchemaDraftRequest(revision="v3", prompt="Een geheel getal")
+    with pytest.raises(HTTPException) as exc:
+        await service.generate_schema(info, request)
+    assert exc.value.status_code == 503
+    info.ai_enabled = True
+
+    def answer(call):
+        assert str(call.url) == "https://model.test/v1/chat/completions"
+        assert call.headers["authorization"] == "Bearer fixture-key"
+        body = json.loads(call.content)
+        assert body["response_format"] == {"type": "json_object"}
+        assert body["model"] == "test-model"
+        assert json.loads(body["messages"][1]["content"]) == {
+            "instructions": request.prompt,
+            "schema": None,
+        }
+        return httpx.Response(200, json={"choices": [{"message": {"content": SPEC}}]})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **_: client)
+    assert await service.generate_schema(info, request) == SPEC
+
+    for invalid in ("not json", '{"id":5}', '{"type":"bad"}', '{"$ref":"#/missing"}'):
+        monkeypatch.setattr(service, "completion", AsyncMock(return_value=invalid))
+        with pytest.raises(HTTPException) as exc:
+            await service.generate_schema(info, request)
+        assert exc.value.status_code == 502

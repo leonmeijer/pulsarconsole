@@ -66,3 +66,31 @@ test("AI produces an editable draft and publishing requires an explicit validate
   expect(body).toHaveValue("");
   expect(button("Send message")).toBeDisabled();
 });
+
+test("the saved topic schema selects JSON automatically and cannot be replaced with a draft", async () => {
+  const validated = vi.fn();
+  server.use(
+    http.get(base, () => HttpResponse.json({
+      type: "NONE", version: null, definition: '{"type":"object"}',
+      revision: "saved", console_schema: true, ai_enabled: false,
+    })),
+    http.post(base + "/validate", async ({ request }) => {
+      validated(await request.json());
+      return HttpResponse.json({ size: 2 });
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MessageComposer tenant="public" namespace="default" topic="events" onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Saved JSON Schema")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Text" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Use JSON Schema" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Message body"), { target: { value: "{}" } });
+  fireEvent.click(button("Validate"));
+  await waitFor(() => expect(button("Send message")).toBeEnabled());
+  expect(validated).toHaveBeenCalledWith(expect.objectContaining({
+    mode: "json", revision: "saved", json_schema: null, payload: "{}",
+  }));
+});

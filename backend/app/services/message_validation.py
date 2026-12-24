@@ -10,7 +10,9 @@ from avro.errors import AvroException
 from jsonschema import FormatChecker
 from jsonschema.exceptions import SchemaError
 from jsonschema.validators import validator_for
-from referencing import Registry
+from referencing import Registry, Resource
+from referencing.exceptions import Unresolvable
+from referencing.jsonschema import DRAFT202012
 
 
 def unique_object(items: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -38,7 +40,7 @@ def parse_json(raw: str) -> Any:
     )
 
 
-def validate_json_schema(definition: dict | bool, value: Any) -> None:
+def schema_validator(definition: dict | bool) -> Any:
     if not isinstance(definition, dict | bool):
         raise ValueError("Expected a JSON Schema object or boolean.")
     if isinstance(definition, dict) and "$schema" in definition:
@@ -49,10 +51,31 @@ def validate_json_schema(definition: dict | bool, value: Any) -> None:
         validator = validator_for(definition)
     validator.check_schema(definition)
     # An empty registry prevents network retrieval of schema references.
-    instance = validator(definition, registry=Registry(), format_checker=FormatChecker())
+    return validator(definition, registry=Registry(), format_checker=FormatChecker())
+
+
+def validate_json_schema(definition: dict | bool, value: Any) -> None:
+    instance = schema_validator(definition)
     error = next(instance.iter_errors(value), None)
     if error:
         raise ValueError(f"{error.json_path} — {error.message}")
+
+
+def check_schema(definition: dict | bool) -> None:
+    schema_validator(definition)
+    root = Resource.from_contents(definition, default_specification=DRAFT202012)
+    pending = [(root, Registry().resolver_with_root(root))]
+    while pending:
+        resource, resolver = pending.pop()
+        if isinstance(resource.contents, dict):
+            for key in ("$ref", "$dynamicRef", "$recursiveRef"):
+                if key in resource.contents:
+                    try:
+                        resolver.lookup(resource.contents[key])
+                    except Unresolvable as exc:
+                        raise ValueError("Schema references must resolve locally.") from exc
+        # Walk the definitions themselves, never follow recursive references.
+        pending.extend((child, resolver.in_subresource(child)) for child in resource.subresources())
 
 
 def validate_avro(spec: schema.Schema, value: Any, path: str = "$") -> None:
@@ -86,7 +109,10 @@ def validate_avro(spec: schema.Schema, value: Any, path: str = "$") -> None:
         raise ValueError(f"{path} — expected {spec}.")
 
 
-def validate(raw: str, definition: str | None, registered: bool) -> None:
+def validate(raw: str | None, definition: str | None, registered: bool) -> None:
+    if raw is None and definition is not None:
+        check_schema(parse_json(definition))
+        return
     value = parse_json(raw)
     if definition is None:
         return

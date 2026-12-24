@@ -1,50 +1,21 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import {
   AlertCircle, ArrowLeft, Braces, CheckCircle2, FileCheck2, Loader2,
   RefreshCcw, Send, Sparkles,
 } from "lucide-react";
+import { composeEndpoint, describe, example, formatSchema, type TopicSchema } from "./payload/topicSchema";
 import api from "@/api/client";
 import "@/styles/composer.css";
 
-interface TopicSchema {
-  type: string;
-  version: number | null;
-  definition: string | null;
-  revision: string;
-  ai_enabled: boolean;
-}
+const JsonPayload = lazy(() => import("./payload/JsonPayload"));
 
 interface Props {
   tenant: string;
   namespace: string;
   topic: string;
   onClose: () => void;
-}
-
-const example = JSON.stringify({
-  type: "object",
-  properties: { id: { type: "integer" } },
-  required: ["id"],
-}, null, 2);
-
-function describe(error: unknown) {
-  if (isAxiosError(error)) {
-    const detail = error.response?.data?.detail;
-    if (typeof detail === "string") return detail;
-    if (Array.isArray(detail)) return detail.map(item => item.msg).join(" ");
-    return "Could not reach the API. Check the connection and try again.";
-  }
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
-
-function formatSchema(value: string) {
-  try {
-    return JSON.stringify(JSON.parse(value), null, 2);
-  } catch {
-    return value;
-  }
 }
 
 function parseProperties(raw: string): Record<string, string> {
@@ -60,7 +31,7 @@ function parseProperties(raw: string): Record<string, string> {
 }
 
 export default function MessageComposer({ tenant, namespace, topic, onClose }: Props) {
-  const endpoint = `/api/v1/tenants/${encodeURIComponent(tenant)}/namespaces/${encodeURIComponent(namespace)}/topics/${encodeURIComponent(topic)}/messages/compose`;
+  const endpoint = composeEndpoint(tenant, namespace, topic);
   const schema = useQuery({
     queryKey: ["message-schema", endpoint],
     queryFn: async ({ signal }) => (await api.get<TopicSchema>(endpoint, { signal })).data,
@@ -80,7 +51,7 @@ export default function MessageComposer({ tenant, namespace, topic, onClose }: P
   const [validated, setValidated] = useState("");
   const [receipt, setReceipt] = useState("");
   const info = schema.data;
-  const structured = info?.type === "JSON" || info?.type === "AVRO";
+  const structured = info?.console_schema || info?.type === "JSON" || info?.type === "AVRO";
   const supported = structured || info?.type === "NONE" || info?.type === "STRING";
   const asJson = structured || json;
   const options = {
@@ -158,9 +129,14 @@ export default function MessageComposer({ tenant, namespace, topic, onClose }: P
               )}
             </div>
             <fieldset disabled={locked || !supported} onChange={resetStatus}>
-              <textarea id="pc-payload" className="pc-payload" spellCheck={false}
+              {asJson && typeof Worker !== "undefined" ? (
+                <Suspense fallback={<p role="status">Loading JSON editor…</p>}>
+                  <JsonPayload value={payload} definition={structured ? info.definition ?? "" : custom}
+                    locked={locked || !supported} onChange={value => { setPayload(value); resetStatus(); }} />
+                </Suspense>
+              ) : <textarea id="pc-payload" className="pc-payload" spellCheck={false}
                 value={payload} onChange={e => setPayload(e.target.value)}
-                placeholder={asJson ? '{\n  "id": 42\n}' : "Enter a message…"} />
+                placeholder={asJson ? '{\n  "id": 42\n}' : "Enter a message…"} />}
               <div className="pc-compose-row pc-caption">
                 <span>{asJson ? "JSON" : "UTF-8 text"}</span>
                 <span>{bytes.toLocaleString()} bytes / 256 KiB</span>
@@ -200,11 +176,12 @@ export default function MessageComposer({ tenant, namespace, topic, onClose }: P
                   onClick={() => { resetStatus(); schema.refetch(); }}><RefreshCcw /></button>
               </div>
               <div className="pc-compose-row">
-                <strong>{info.type === "NONE" ? "No registered schema" : info.type}</strong>
+                <strong>{info.console_schema ? "Saved JSON Schema" : info.type === "NONE" ? "No registered schema" : info.type}</strong>
                 {info.version !== null && <span className="pc-badge">Version {info.version}</span>}
               </div>
               {info.definition && <pre>{formatSchema(info.definition)}</pre>}
               {!supported ? <p role="alert">Sending {info.type} messages is unsupported.</p> :
+                info.console_schema ? <p>All messages sent here must match this topic’s saved schema. Edit it under JSON Schema on the topic page.</p> :
                 structured ? <p>Enter a JSON object. Pulsar encodes it using this schema.</p> : (
                   <>
                     <p>Use a JSON Schema for this draft. The topic registry stays unchanged.</p>

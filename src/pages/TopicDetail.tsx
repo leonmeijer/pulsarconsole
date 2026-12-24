@@ -1,3 +1,4 @@
+import TopicSchemaDialog from "@/components/TopicSchemaDialog";
 import MessageComposer from "@/components/MessageComposer";
 import { motion } from "framer-motion";
 import {
@@ -715,6 +716,11 @@ export default function TopicDetailPage() {
                             Delete
                         </button>
                     </PermissionGate>
+                    {tenant && namespace && topic && topicData && (
+                        <PermissionGate action="write" resourceLevel="topic" resourcePath={resource}>
+                            <TopicSchemaDialog key={resource} tenant={tenant} namespace={namespace} topic={topic} />
+                        </PermissionGate>
+                    )}
                     <PermissionGate action="produce" resourceLevel="topic" resourcePath={resource}>
                         <button
                             type="button"
