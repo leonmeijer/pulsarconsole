@@ -409,16 +409,21 @@ export function useCreateTopic(tenant: string, namespace: string) {
   });
 }
 
+type DeleteTopicOptions = { topic: string; persistent?: boolean; force?: boolean };
+
+export async function deleteTopicRequest(tenant: string, namespace: string,
+  { topic, persistent = true, force = false }: DeleteTopicOptions) {
+  const { data } = await api.delete<SuccessResponse>(
+    `/api/v1/tenants/${encodeURIComponent(tenant)}/namespaces/${encodeURIComponent(namespace)}/topics/${encodeURIComponent(topic)}`,
+    { params: { persistent, force } }
+  );
+  return data;
+}
+
 export function useDeleteTopic(tenant: string, namespace: string) {
   const queryClient = useQueryClient();
-  return useMutation<SuccessResponse, Error, { topic: string; persistent?: boolean; force?: boolean }>({
-    mutationFn: async ({ topic, persistent = true, force = false }) => {
-      const { data } = await api.delete<SuccessResponse>(
-        `/api/v1/tenants/${tenant}/namespaces/${namespace}/topics/${topic}`,
-        { params: { persistent, force } }
-      );
-      return data;
-    },
+  return useMutation<SuccessResponse, Error, DeleteTopicOptions>({
+    mutationFn: options => deleteTopicRequest(tenant, namespace, options),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.topics(tenant, namespace) });
     },

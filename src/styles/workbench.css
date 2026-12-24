@@ -88,8 +88,15 @@
   font-size: 11px;
   color: var(--muted-foreground);
 }
-.pc-footer a { gap: 6px; }
-.pc-footer a:hover, .pc-crumbs a:hover { color: var(--primary); }
+.pc-footer a { gap: 6px; height: 100%; }
+.pc-footer a::before {
+  content: "";
+  width: 13px;
+  height: 16px;
+  background-color: currentColor;
+  mask: url("/indentia-icon.png") center / contain no-repeat;
+}
+.pc-footer a:is(:hover, :focus-visible), .pc-crumbs a:hover { color: var(--primary); }
 .pc-body { flex: 1; min-height: 0; align-items: stretch; }
 .pc-side { flex: none; align-items: stretch; }
 .pc-rail, .pc-nav {

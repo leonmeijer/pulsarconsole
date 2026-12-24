@@ -98,7 +98,7 @@ export default function TopicsPage() {
                             className="flex items-center gap-2 px-4 py-3 bg-red-500/20 text-red-400 rounded-xl hover:bg-red-500/30 transition-all active:scale-95"
                         >
                             <Trash2 size={18} />
-                            Delete
+                            Delete namespace
                         </button>
                     </PermissionGate>
                     {canCreate && (
@@ -189,16 +189,16 @@ export default function TopicsPage() {
                         <span>{formatBytes(topic.storage_size)}</span>
                         <span>{topic.msg_in_counter.toLocaleString()} messages in</span>
                     </>,
+                    subscriptions: topic.subscription_count,
+                    producers: topic.producer_count,
+                    storage: topic.storage_size,
+                    messages: topic.msg_in_counter,
                     incoming: topic.msg_rate_in,
                     outgoing: topic.msg_rate_out,
                     backlog: topic.msg_backlog,
-                    actions: <>
-                        <PermissionGate action="write" resourceLevel="topic" resourcePath={`${tenant}/${namespace}/${topic.name}`}>
-                            <DeleteResource kind="topic" name={topic.name} parent={tenant + "/" + namespace}
-                                onDelete={handleDelete} loading={deleteTopic.isPending} />
-                        </PermissionGate>
-                        {canCreate && <CloneTopic topic={topic} names={names} />}
-                    </>,
+                    deleteAction: <DeleteResource kind="topic" name={topic.name} parent={tenant + "/" + namespace}
+                        onDelete={handleDelete} loading={deleteTopic.isPending} />,
+                    actions: canCreate && <CloneTopic topic={topic} names={names} />,
                 }))}
             />
         </div>

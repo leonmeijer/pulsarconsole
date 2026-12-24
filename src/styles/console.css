@@ -276,9 +276,9 @@
 .resource-table { overflow: auto; font-variant-numeric: tabular-nums; }
 .resource-table table { width: 100%; text-align: right; }
 .resource-table th { white-space: nowrap; }
-.resource-table :is(td,th):nth-child(-n+2) { text-align: left; }
+.resource-table :is(td,th):first-child, .resource-table[data-topics=false] :is(td,th):nth-child(2) { text-align: left; }
 .resource-table td:first-child { width: 25%; min-width: 145px; }
-.resource-table td:nth-child(2) { width: 35%; }
+.resource-table[data-topics=false] td:nth-child(2) { width: 35%; }
 .resource-table .policy-list { margin-top: 5px; }
 .page-controls { justify-content: center; gap: 12px; font-size: 13px; }
 .page-controls button svg { width: 15px; height: 15px; }
@@ -291,17 +291,113 @@
   .resource-tools select, .message-filter select { min-width: 0; }
   .resource-tools > span, .message-filter > span { margin-left: 0; margin-right: auto; }
   .resource-table table, .resource-table tbody { display: block; }
-  .resource-table thead { position: absolute; clip-path: inset(50%); }
+  .resource-table thead { display: none; }
   .resource-table tr { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 10px 13px; align-items: center; }
   .pc-page .resource-table td { width: auto; min-width: 0; text-align: left; padding: 3px 0; }
   .resource-table td:first-child { grid-column: span 2; }
-  .resource-table td:nth-child(2) { grid-column: span 3; }
+  .resource-table[data-topics=false] td:nth-child(2) { grid-column: span 3; }
   .resource-table td:last-child { grid-column: 3; grid-row: 1; }
-  .resource-table td:nth-child(3)::before { content: "In / s"; }
-  .resource-table td:nth-child(4)::before { content: "Out / s"; }
-  .resource-table td:nth-child(5)::before { content: "Backlog"; }
-  .resource-table td::before { display: block; font-size: 11px; color: var(--muted-foreground); }
+  .resource-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--muted-foreground); }
 }
 @media (prefers-reduced-motion: reduce) {
   .pc-shell *, .pc-shell *::before, .pc-shell *::after { transition-duration: 0s; }
+}
+
+/* Resource table and column controls */
+.pc-column-heading, .pc-row-name, .pc-sort, .pc-filters-toggle,
+.pc-filter-chips, .pc-selection, .pc-select-page, .pc-selection button, .pc-browse-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pc-row-name { min-width: 0; gap: 11px; }
+.pc-column-heading { justify-content: flex-end; }
+th:first-child .pc-column-heading { justify-content: start; gap: 11px; }
+.pc-sort { gap: 4px; min-height: 24px; font-weight: 560; }
+.pc-sort svg { opacity: .58; }
+th[aria-sort] .pc-sort, .pc-sort:hover { color: var(--primary); }
+th[aria-sort] .pc-sort svg, .pc-sort:hover svg { opacity: 1; }
+.resource-tools .pc-filters-toggle { min-height: 36px; justify-content: center; }
+.pc-filters-toggle[aria-expanded=true] { color: var(--primary); }
+.pc-filters-toggle b { background: var(--primary); color: var(--primary-foreground); border-radius: 12px; padding: 0 6px; }
+.pc-column-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 174px), 1fr));
+  gap: 14px;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.pc-column-filters fieldset { min-width: 0; }
+.pc-column-filters legend, .pc-filter-chips { font-size: 12px; font-weight: 550; }
+.pc-column-filters fieldset div { display: flex; gap: 5px; margin-top: 6px; }
+.pc-column-filters input {
+  width: 100%; min-width: 0; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--background); padding: 6px 8px; font-size: 13px;
+}
+.pc-column-filters small { color: var(--destructive); }
+.pc-filter-chips { flex-wrap: wrap; }
+.pc-filter-chips button { padding: 4px 9px; border-radius: 6px; color: var(--primary); background: var(--accent); }
+.pc-filter-chips button:last-child { background: none; color: var(--muted-foreground); }
+.pc-filter-chips button:hover, .pc-selection button:hover { text-decoration: underline; }
+.pc-select-topic { flex: none; width: 16px; height: 16px; cursor: pointer; accent-color: var(--primary); }
+.pc-select-topic:disabled { cursor: default; opacity: .45; }
+.pc-selection {
+  flex-wrap: wrap; gap: 8px 14px; padding: 8px 12px; border-radius: 9px; border: 1px solid var(--border);
+  position: sticky; bottom: 10px; z-index: 3; box-shadow: 0 4px 16px #0002; font-size: 13px;
+}
+.pc-select-page { cursor: pointer; font-size: 13px; width: fit-content; }
+.pc-selection .console-warning { width: 100%; max-height: 20vh; overflow: auto; }
+.pc-selection button { font-weight: 540; padding: 6px 9px; border-radius: 6px; }
+.pc-selection .pc-delete-selection { margin-left: auto; color: var(--destructive); background: color-mix(in srgb,var(--destructive) 10%,transparent); }
+.pc-selection, .resource-explorer [data-selected=true] {
+  background: color-mix(in srgb, var(--primary) 9%, var(--card));
+}
+.pc-selection, .pc-resource[data-selected=true] { border-color: color-mix(in srgb,var(--primary) 38%,var(--border)); }
+.pc-delete-dialog {
+  position: fixed; z-index: 51; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  display: grid; gap: 14px; width: min(460px, calc(100vw - 28px)); max-height: 92dvh; overflow: auto;
+  padding: 22px; border-radius: 14px; background: var(--popover); color: var(--popover-foreground);
+  border: 1px solid var(--border); box-shadow: 0 16px 70px #0004; font-size: 14px; overflow-wrap: anywhere;
+}
+.pc-delete-dialog h2 { font-size: 18px; font-weight: 620; }
+.pc-delete-dialog p { color: var(--muted-foreground); }
+.pc-delete-dialog ul { max-height: 34dvh; overflow: auto; background: var(--muted); font: 13px/1.85 monospace; padding: 10px 14px; border-radius: 8px; }
+.pc-delete-dialog footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.pc-delete-dialog button { padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; font-weight: 550; }
+.pc-delete-dialog button:last-child { background: var(--destructive); color: var(--destructive-foreground); }
+.pc-delete-dialog button:disabled { opacity: .55; cursor: wait; }
+@media (min-width: 681px) {
+  .pc-select-page[data-table=true] { display: none; }
+  .pc-page .resource-table[data-topics=true] :is(td,th) { padding-inline: clamp(6px, .7vw, 14px); }
+  .pc-page .resource-table[data-topics=true] td[data-label] { white-space: nowrap; }
+  .pc-page .resource-table[data-topics=true] td:first-child { min-width: 162px; }
+}
+@media (max-width: 680px) {
+  .pc-selection { gap: 4px; padding: 6px 8px; font-size: 12px; }
+  .pc-selection button { padding: 7px 5px; gap: 4px; }
+  .resource-tools > label { grid-column: 1 / -1; }
+  .resource-tools [role=radiogroup] { grid-column: 2; grid-row: 3; }
+  .resource-tools > span { grid-column: 1 / -1; justify-self: end; }
+  .resource-table[data-topics=true] td[data-label] { margin-top: 8px; }
+  .resource-table td:first-child { padding-right: 12px; }
+}
+
+/* One keyboard-operable choice, with a sliding indicator and a checked radio. */
+.pc-browse-mode { flex-wrap: wrap; gap: 10px 16px; margin-bottom: 18px; }
+.pc-browse-mode > span { color: var(--muted-foreground); font-size: 13px; font-weight: 540; }
+.pc-browse-mode [role=radiogroup] { height: auto; max-width: 100%; border: 1px solid var(--border); border-radius: 24px; background: var(--muted); }
+.pc-browse-mode [role=radiogroup] > span { border-radius: 22px; background: var(--card); border-color: var(--border); }
+.pc-browse-mode [role=radio] {
+  display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 34px;
+  border-radius: 22px; padding: 5px 13px; color: var(--muted-foreground); line-height: 1.25;
+}
+.pc-browse-mode [role=radio]::before {
+  content: ""; flex: none; width: 13px; height: 13px; border-radius: 50%; border: 1px solid currentColor;
+}
+.pc-browse-mode [role=radio][aria-checked=true] { color: var(--primary); font-weight: 600; }
+.pc-browse-mode [aria-checked=true]::before { border: 4px solid currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .pc-browse-mode [role=radiogroup] > span { transition: none; }
 }

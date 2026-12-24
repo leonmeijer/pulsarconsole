@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { toast } from "sonner";
@@ -16,12 +16,14 @@ vi.mock("@/context/AuthContext", () => ({
     useAuth: () => ({ authRequired: true, isAuthenticated: true, checkPermission: permission }),
 }));
 
-function show(view = "Table", canCreate = true) {
+type TopicRow = Partial<typeof mockTopics[number]> & { name: string };
+
+function show(view = "Table", canCreate = true, rows: TopicRow[] = [{ name: "events" }, { name: "events-copy" }]) {
     permission.mockResolvedValue(canCreate);
     const created = vi.fn();
     const copied = vi.fn();
-    const topics = ["events", "events-copy"].map(name => ({
-        ...mockTopics[0], msg_in_counter: 0, msg_backlog: 0, name,
+    const topics = rows.map(row => ({
+        ...mockTopics[0], msg_in_counter: 0, msg_backlog: 0, ...row,
     }));
     server.use(
         http.get(base, () => HttpResponse.json({ topics })),
@@ -97,9 +99,86 @@ test("reports a partial clone without overwriting an existing schema or repeatin
     warning.mockRestore();
 });
 
-test("read-only users have no create or clone actions", async () => {
+test("read-only users have no selection, create, delete or clone actions", async () => {
     show("Table", false);
     await screen.findByText("events");
     expect(permission).toHaveBeenCalledWith("write", "topic", "public/default");
-    expect(screen.queryByRole("button", { name: /Clone|Create Topic/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Clone|Create Topic|Delete/ })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+});
+
+test("sorts unrounded metrics and combines inclusive column ranges", async () => {
+    show("Table", true, [
+        { name: "small", storage_size: 1025, msg_rate_in: 0.25 },
+        { name: "large", storage_size: 1026, msg_rate_in: 0.5 },
+        { name: "other", storage_size: 10, msg_rate_in: 1 },
+    ]);
+    await screen.findByText("small");
+    const names = () => within(screen.getByRole("table")).getAllByRole("link").map(link => link.textContent);
+    expect(screen.getAllByText("1.0 KB")).toHaveLength(2);
+    fireEvent.click(button("Sort by Storage"));
+    expect(names()).toEqual(["large", "small", "other"]);
+    fireEvent.click(button("Sort by Storage"));
+    expect(names()).toEqual(["other", "small", "large"]);
+    fireEvent.click(button("Filters"));
+    fireEvent.change(screen.getByLabelText("Storage (bytes) minimum"), { target: { value: "1025" } });
+    fireEvent.change(screen.getByLabelText("In / s maximum"), { target: { value: "0.25" } });
+    expect(names()).toEqual(["small"]);
+    fireEvent.click(button("Clear In / s filter"));
+    expect(names()).toEqual(["small", "large"]);
+    fireEvent.click(button("Clear all"));
+    expect(names()).toHaveLength(3);
+});
+
+const selectPage = () => within(screen.getByRole("table")).getByRole("checkbox", { name: "Select all topics on this page" });
+
+test("selects just the current page, preserves other pages and resets selection on filtering", async () => {
+    show("Table", true, Array.from({ length: 25 }, (_, i) => ({ name: "event-" + (i + 1) })));
+    await screen.findByLabelText("Select event-24");
+    fireEvent.click(selectPage());
+    expect(screen.getByText("24 selected")).toBeVisible();
+    fireEvent.click(button("Next page"));
+    fireEvent.click(await screen.findByLabelText("Select event-25"));
+    fireEvent.click(button("Delete selected"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(25);
+    fireEvent.click(button("Cancel"));
+    fireEvent.click(selectPage());
+    expect(screen.getByText("24 selected")).toBeVisible();
+    fireEvent.change(screen.getByPlaceholderText("Find topics…"), { target: { value: "event-1" } });
+    expect(screen.queryByText("Delete selected")).toBeNull();
+    expect(await screen.findByLabelText("Select event-1")).not.toBeChecked();
+});
+
+test("requires confirmation, never forces deletion and keeps only failed topics selected", async () => {
+    const deleted = vi.fn();
+    server.use(http.delete(base + "/:name", ({ params, request }) => {
+        deleted(params.name, new URL(request.url).searchParams.get("force"));
+        return HttpResponse.json({}, { status: params.name === "events" ? 200 : 409 });
+    }));
+    show();
+    fireEvent.click(await screen.findByLabelText("Select events"));
+    expect(selectPage()).toBePartiallyChecked();
+    fireEvent.click(selectPage());
+    fireEvent.click(button("Delete selected"));
+    fireEvent.click(button("Cancel"));
+    expect(deleted).not.toHaveBeenCalled();
+    fireEvent.click(button("Delete selected"));
+    fireEvent.click(button("Delete permanently"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not delete events-copy");
+    expect(deleted.mock.calls).toEqual([["events", "false"], ["events-copy", "false"]]);
+    expect(screen.getByLabelText("Select events")).not.toBeChecked();
+    expect(screen.getByLabelText("Select events-copy")).toBeChecked();
+});
+
+test("checks write access again before deleting selected cards", async () => {
+    const deleted = vi.fn();
+    server.use(http.delete(base + "/:name", () => { deleted(); return HttpResponse.json({}); }));
+    show("Cards");
+    fireEvent.click(await screen.findByLabelText("Select events"));
+    fireEvent.click(button("Delete selected"));
+    permission.mockResolvedValue(false);
+    fireEvent.click(button("Delete permanently"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not delete events");
+    expect(deleted).not.toHaveBeenCalled();
 });

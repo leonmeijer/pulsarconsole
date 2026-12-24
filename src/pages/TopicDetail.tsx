@@ -1,3 +1,4 @@
+import { SegmentedControl } from "@/vendor/indentia-kit/segmented-control";
 import TopicSchemaDialog from "@/components/TopicSchemaDialog";
 import MessageComposer from "@/components/MessageComposer";
 import { motion } from "framer-motion";
@@ -468,30 +469,11 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
             {open && (
             <>
             <div className="glass p-4 rounded-xl">
-                {/* Browse Mode Toggle */}
-                <div className="flex flex-wrap gap-2 mb-4">
-                    <button
-                        onClick={() => setBrowseMode('all')}
-                        className={cn(
-                            "px-4 py-2 rounded-lg text-sm font-medium transition-colors",
-                            browseMode === 'all'
-                                ? "bg-primary text-white"
-                                : "bg-white/5 text-muted-foreground hover:bg-white/10"
-                        )}
-                    >
-                        Browse All Messages
-                    </button>
-                    <button
-                        onClick={() => setBrowseMode('subscription')}
-                        className={cn(
-                            "px-4 py-2 rounded-lg text-sm font-medium transition-colors",
-                            browseMode === 'subscription'
-                                ? "bg-primary text-white"
-                                : "bg-white/5 text-muted-foreground hover:bg-white/10"
-                        )}
-                    >
-                        Browse by Subscription
-                    </button>
+                <div className="pc-browse-mode">
+                    <span>Browse mode</span>
+                    <SegmentedControl ariaLabel="Browse mode" options={["All messages", "By subscription"]}
+                        value={browseMode === "all" ? "All messages" : "By subscription"}
+                        onChange={next => setBrowseMode(next === "All messages" ? "all" : "subscription")} />
                 </div>
 
                 <div className="flex flex-wrap gap-4 items-end">

@@ -60,7 +60,6 @@ export default function Layout() {
             </div>
             {!embedded && <footer className="pc-footer">
                 <a href="https://www.indentia.ai" target="_blank" rel="noopener noreferrer">
-                    <img src="/indentia-icon.png" width="15" height="15" alt="" />
                     Indentia Pulsar Console
                 </a>
                 <span>v2.2</span>
