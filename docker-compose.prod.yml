@@ -18,7 +18,7 @@ services:
   # Pulsar Console API
   # ==========================================================================
   api:
-    image: ghcr.io/leonmeijer/pulsar-console-api:${VERSION:?Set VERSION to a v2.1 image tag}
+    image: ghcr.io/leonmeijer/pulsar-console-api:${VERSION:?Set VERSION to a v2.2 image tag}
     entrypoint: []
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
@@ -32,6 +32,8 @@ services:
       - INDENTIADB_URL=${INDENTIADB_URL:?Set the protected CE URL}
       - INDENTIADB_TOKEN=${INDENTIADB_TOKEN:?Set INDENTIADB_TOKEN via BWS}
       - INDENTIADB_NAMESPACE=${INDENTIADB_NAMESPACE:-pulsar-console}
+      - INDENTIA_TENANT_SLUG=${INDENTIA_TENANT_SLUG:-}
+      - IRI_BASE=${IRI_BASE:-https://id.indentia.ai/}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:?Set ENCRYPTION_KEY via BWS}
       - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY via BWS}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY via BWS}
@@ -66,7 +68,7 @@ services:
   # Frontend
   # ==========================================================================
   frontend:
-    image: ghcr.io/leonmeijer/pulsar-console-ui:${VERSION:?Set VERSION to a v2.1 image tag}
+    image: ghcr.io/leonmeijer/pulsar-console-ui:${VERSION:?Set VERSION to a v2.2 image tag}
     ports:
       - "3000:8080"
     depends_on:

@@ -11,10 +11,11 @@ from prometheus_client import make_asgi_app
 # Import new API v1 router
 from app.api.v1 import router as api_v1_router
 from app.config import settings
-from app.core.database import init_db
+from app.core.database import GraphSession, init_db
 from app.core.indentiadb import Conflict, StoreError
 from app.core.logging import get_logger, setup_logging
 from app.middleware import ErrorHandlerMiddleware, RequestLoggingMiddleware
+from app.ontology import VERSION, install
 from app.worker.scheduler import background_jobs
 
 # Set up logging
@@ -38,7 +39,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # Initialize database
     try:
-        await init_db()
+        async with GraphSession() as session:
+            await install(session)
         logger.info("Database initialized")
     except Exception as e:
         logger.error("Failed to initialize database", error=str(e))
@@ -112,7 +114,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(
     title="Pulsar Console API",
     description="Modern management and monitoring API for Apache Pulsar",
-    version="2.1.0",
+    version=VERSION,
     lifespan=lifespan,
     docs_url="/docs" if settings.debug else None,
     redoc_url="/redoc" if settings.debug else None,
@@ -170,7 +172,7 @@ async def health_check() -> dict:
     return {
         "status": "healthy",
         "service": settings.app_name,
-        "version": "2.1.0",
+        "version": VERSION,
     }
 
 
@@ -222,7 +224,7 @@ async def root() -> dict:
     """Root endpoint."""
     return {
         "message": "Pulsar Console API",
-        "version": "2.1.0",
+        "version": VERSION,
         "docs": "/docs" if settings.debug else None,
     }
 

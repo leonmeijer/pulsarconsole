@@ -1,0 +1,11 @@
+@prefix ionto: <https://id.indentia.ai/ontology/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+
+<https://id.indentia.ai/ontology/profile/_/pulsar-console> a owl:Ontology ;
+    owl:imports <https://id.indentia.ai/ontology/module/_/apache-pulsar/1.0.0> ;
+    owl:versionIRI <https://id.indentia.ai/ontology/profile/_/pulsar-console/1.0.0> ;
+    owl:versionInfo "1.0.0" ;
+    ionto:artefactKind "owl" ;
+    ionto:layer "L3" ;
+    ionto:moduleId "pulsar-console" ;
+    ionto:moduleVersion "1.0.0" .

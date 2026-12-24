@@ -1,6 +1,6 @@
 # Migrate existing Pulsar Console data
 
-V2.1 stores Console data and background jobs in IndentiaDB Community Edition. For upgrades from v2.0 use the [storage guide](indentiadb.md). The upgrade is offline. PostgreSQL runs only as an isolated import source.
+V2.2 stores Console data and background jobs in IndentiaDB Community Edition. For upgrades from v2.0 use the [storage guide](indentiadb.md). The upgrade is offline. PostgreSQL runs only as an isolated import source.
 
 For the stock PostgreSQL 16 and Redis 7 installation, use all steps below. If you have already upgraded to PostgreSQL 19 and Redis 8 with the v1 volume override, skip the staging script and go to **Import into CE** after stopping all writers and backing up the volumes. If your source already runs schema `008_notification_channels` on a different volume, use an isolated copy of that container for the import, and select the correct Redis volume when switching over. A fresh installation can use the normal quick start. For an external database, a shared PostgreSQL cluster, custom roles, tablespaces or custom Redis persistence, use the database operator's migration procedure.
 
@@ -39,7 +39,7 @@ Wait for the script to exit successfully and print both verified target names. S
 
 The printed backup directory contains `console.dump`, `source.sha256`, `restored.sha256` and `redis.tar`. Keep it outside version control. The digest files describe database contents before schema changes. The new volumes are `<project>_postgres_data_pg19` and `<project>_redis8_data`.
 
-Keep the staged Redis volume offline for legacy recovery only. Drain all old deliveries before the upgrade. The v2.1 API does not import pending legacy queue messages. Use the original Compose project name with the development or production Compose file alone.
+Keep the staged Redis volume offline for legacy recovery only. Drain all old deliveries before the upgrade. The v2.2 API does not import pending legacy queue messages. Use the original Compose project name with the development or production Compose file alone.
 
 ## Import into CE
 

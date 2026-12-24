@@ -30,7 +30,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: api
-          image: ghcr.io/leonmeijer/pulsar-console-api:v2.1.0
+          image: ghcr.io/leonmeijer/pulsar-console-api:v2.2.0
           imagePullPolicy: Always
           ports:
             - containerPort: 8000

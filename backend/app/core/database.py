@@ -253,6 +253,18 @@ class GraphSession:
             insert = (
                 f'GRAPH {self.graph} {{ {guard} "{new_revision}" . {" ".join(after - before)} }}'
             )
+            from app.ontology import access
+            from app.ontology.vocabulary import validate_instances
+
+            old_access = access(self.store, self.original)
+            new_access = access(self.store, state)
+            if old_access != new_access:
+                await validate_instances(new_access)
+            public_graph = self.store.graph("access")
+            if old_access - new_access:
+                delete += f" GRAPH {public_graph} {{ {' '.join(sorted(old_access - new_access))} }}"
+            if new_access - old_access:
+                insert += f" GRAPH {public_graph} {{ {' '.join(sorted(new_access - old_access))} }}"
         # Queue and model mutations share one conditional SPARQL write.
         # Jobs live outside the graph read on every request.
         pending = [

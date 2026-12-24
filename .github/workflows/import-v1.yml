@@ -9,7 +9,7 @@ on:
       - 'docker-compose*.yml'
       - '.github/workflows/import-v1.yml'
   push:
-    branches: [v2, v2.1, main]
+    branches: [v2, v2.1, v2.2, main]
     paths:
       - 'migration/**'
       - 'docker-compose*.yml'

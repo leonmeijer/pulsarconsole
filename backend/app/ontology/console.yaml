@@ -1,0 +1,318 @@
+id: https://id.indentia.ai/ontology/profile/_/pulsar-console
+name: pulsar_console
+version: 1.0.0
+annotations:
+  moduleId: pulsar-console
+  layer: L3
+  batchRelations: >-
+    batch hasBroker hasCluster hasConsumer hasNamespace hasProducer hasRole hasSample
+    hasSchema hasSubscription hasTenant hasTopic hostsTopic grantsPermission assignedRole
+    assignedUser definition appliesTo
+  versionIRI: https://id.indentia.ai/ontology/profile/_/pulsar-console/1.0.0
+  importVersion: https://id.indentia.ai/ontology/module/_/apache-pulsar/1.0.0
+prefixes:
+  linkml: https://w3id.org/linkml/
+  imsg: https://id.indentia.ai/messaging/
+  iid: https://id.indentia.ai/identity/
+  igov: https://id.indentia.ai/governance/
+default_prefix: imsg
+imports:
+- linkml:types
+- pulsar
+classes:
+  AggregationProfile:
+    is_a: Aggregation
+    slots:
+    - aggregationKey
+    - aggregationType
+    - computedAt
+    - createdAt
+    - inEnvironment
+    - topicCount
+    - totalBacklog
+    - totalMsgRateIn
+    - totalMsgRateOut
+    - totalStorageSize
+    - updatedAt
+    slot_usage:
+      aggregationKey:
+        required: true
+      aggregationType:
+        required: true
+      computedAt:
+        required: true
+      createdAt:
+        required: true
+      inEnvironment:
+        required: true
+      topicCount:
+        required: true
+      totalBacklog:
+        required: true
+      totalMsgRateIn:
+        required: true
+      totalMsgRateOut:
+        required: true
+      totalStorageSize:
+        required: true
+      updatedAt:
+        required: true
+  BrokerProfile:
+    is_a: Broker
+    slots:
+    - name
+    slot_usage:
+      name:
+        required: true
+  BrokerStatsProfile:
+    is_a: BrokerStats
+    slots:
+    - brokerUrl
+    - collectedAt
+    - connectionCount
+    - cpuUsage
+    - createdAt
+    - directMemoryUsage
+    - inEnvironment
+    - memoryUsage
+    - msgRateIn
+    - msgRateOut
+    - updatedAt
+    slot_usage:
+      brokerUrl:
+        required: true
+      collectedAt:
+        required: true
+      connectionCount:
+        required: true
+      cpuUsage:
+        required: true
+      createdAt:
+        required: true
+      directMemoryUsage:
+        required: true
+      inEnvironment:
+        required: true
+      memoryUsage:
+        required: true
+      msgRateIn:
+        required: true
+      msgRateOut:
+        required: true
+      updatedAt:
+        required: true
+  ClusterProfile:
+    is_a: Cluster
+    slots:
+    - name
+    slot_usage:
+      name:
+        required: true
+  ConsumerProfile:
+    is_a: Consumer
+    slots:
+    - name
+    slot_usage:
+      name:
+        required: true
+  NamespaceProfile:
+    is_a: Namespace
+    slots:
+    - name
+    slot_usage:
+      name:
+        required: true
+  ProducerProfile:
+    is_a: Producer
+    slots:
+    - name
+    slot_usage:
+      name:
+        required: true
+  ResourceScopeProfile:
+    is_a: ResourceScope
+    slots:
+    - inEnvironment
+    - resourceLevel
+    slot_usage:
+      inEnvironment:
+        required: true
+      resourceLevel:
+        required: true
+  RolePermissionProfile:
+    is_a: RolePermission
+    slots:
+    - action
+    - appliesTo
+    - definition
+    slot_usage:
+      action:
+        required: true
+      appliesTo:
+        required: true
+      definition:
+        required: true
+  SchemaProfile:
+    is_a: Schema
+    slots:
+    - schemaType
+    slot_usage:
+      schemaType:
+        required: true
+  SubscriptionProfile:
+    is_a: Subscription
+    slots:
+    - name
+    slot_usage:
+      name:
+        required: true
+  SubscriptionStatsProfile:
+    is_a: SubscriptionStats
+    slots:
+    - collectedAt
+    - consumerCount
+    - createdAt
+    - inEnvironment
+    - msgBacklog
+    - msgRateOut
+    - msgThroughputOut
+    - namespace
+    - subscription
+    - tenant
+    - topic
+    - updatedAt
+    slot_usage:
+      collectedAt:
+        required: true
+      consumerCount:
+        required: true
+      createdAt:
+        required: true
+      inEnvironment:
+        required: true
+      msgBacklog:
+        required: true
+      msgRateOut:
+        required: true
+      msgThroughputOut:
+        required: true
+      namespace:
+        required: true
+      subscription:
+        required: true
+      tenant:
+        required: true
+      topic:
+        required: true
+      updatedAt:
+        required: true
+  TenantProfile:
+    is_a: Tenant
+    slots:
+    - name
+    slot_usage:
+      name:
+        required: true
+  TopicProfile:
+    is_a: Topic
+    slots:
+    - name
+    slot_usage:
+      name:
+        required: true
+  TopicStatsProfile:
+    is_a: TopicStats
+    slots:
+    - backlogSize
+    - collectedAt
+    - createdAt
+    - inEnvironment
+    - msgRateIn
+    - msgRateOut
+    - msgThroughputIn
+    - msgThroughputOut
+    - namespace
+    - partitionCount
+    - storageSize
+    - tenant
+    - topic
+    - updatedAt
+    slot_usage:
+      backlogSize:
+        required: true
+      collectedAt:
+        required: true
+      createdAt:
+        required: true
+      inEnvironment:
+        required: true
+      msgRateIn:
+        required: true
+      msgRateOut:
+        required: true
+      msgThroughputIn:
+        required: true
+      msgThroughputOut:
+        required: true
+      namespace:
+        required: true
+      partitionCount:
+        required: true
+      storageSize:
+        required: true
+      tenant:
+        required: true
+      topic:
+        required: true
+      updatedAt:
+        required: true
+  UserRoleProfile:
+    is_a: UserRole
+    slots:
+    - assignedRole
+    - assignedUser
+    slot_usage:
+      assignedRole:
+        required: true
+      assignedUser:
+        required: true
+  PermissionDefinitionProfile:
+    is_a: PermissionDefinition
+    slots:
+    - action
+    - resourceLevel
+    slot_usage:
+      action:
+        required: true
+      resourceLevel:
+        required: true
+  EnvironmentProfile:
+    is_a: Environment
+    slots:
+    - name
+    slot_usage:
+      name:
+        required: true
+  RoleProfile:
+    is_a: Role
+    slots:
+    - name
+    - inEnvironment
+    slot_usage:
+      name:
+        required: true
+      inEnvironment:
+        required: true
+  BatchProfile:
+    is_a: Batch
+    slots:
+    - count
+    - at
+    - encoding
+    slot_usage:
+      count:
+        required: true
+      at:
+        required: true
+      encoding:
+        required: true

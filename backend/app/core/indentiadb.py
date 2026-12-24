@@ -1,6 +1,7 @@
 """Small async client for IndentiaDB Community's SPARQL endpoints."""
 
 import json
+import re
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -24,6 +25,13 @@ def literal(value: str) -> str:
 class IndentiaDB:
     def __init__(self) -> None:
         self.prefix = f"urn:pc:v2:{settings.indentiadb_namespace}:"
+        self.tenant = settings.indentia_tenant_slug or settings.indentiadb_namespace
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", self.tenant) or re.fullmatch(
+            r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", self.tenant
+        ):
+            raise StoreError("Set INDENTIA_TENANT_SLUG to the registered installation slug")
+        self.base = settings.iri_base
+        self.source = f"{self.base}sources/{self.tenant}/pulsar-console/"
         headers = {}
         if settings.indentiadb_token:
             if settings.indentiadb_token.startswith("bws://"):
@@ -35,6 +43,9 @@ class IndentiaDB:
             timeout=settings.indentiadb_timeout,
             trust_env=False,
         )
+
+    def graph(self, suffix: str) -> str:
+        return f"<{self.source}{suffix}>"
 
     def iri(self, suffix: str) -> str:
         # Only internal identifiers, enum constants and canonical UUIDs go here.

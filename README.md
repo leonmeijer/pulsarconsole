@@ -19,6 +19,10 @@ A modern, real-time management UI for Apache Pulsar.
 
 Unlike the basic Pulsar Manager, Pulsar Console offers a modern dark-themed UI, real-time updates, global search, and enterprise features like OIDC authentication and granular RBAC.
 
+## Ontology in v2.2
+
+The [Pulsar ontology guide](docs/ontology.md) covers the LinkML sources, compiled OWL, SHACL validation, graph names and runnable SPARQL queries. New measurements use typed RDF values. The Console stores explicit access grants separately from its private operational state.
+
 ## Key Features
 
 ### Cluster Management
@@ -125,7 +129,9 @@ Use Node.js 26 LTS, Python 3.15, uv, Docker Compose v2.24 or newer and the Bitwa
 
 ### Upgrading an existing installation
 
-For v2.0, drain the old task queue and stop all old writers before starting v2.1 with the same CE volume, namespace and encryption key. Retain the old volumes for rollback. Remove the old Compose volume override. The [storage guide](docs/indentiadb.md) covers restart behavior and delivery guarantees.
+For v2.1, back up CE and follow the [measurement upgrade](docs/ontology.md#upgrade-from-v20-or-v21). Existing snapshots remain readable during the transition.
+
+For v2.0, drain the old task queue and stop all old writers before starting v2.2 with the same CE volume, namespace and encryption key. Retain the old volumes for rollback. Remove the old Compose volume override. The [storage guide](docs/indentiadb.md) covers restart behavior and delivery guarantees.
 
 For v1, follow the [offline migration guide](docs/data-migration.md) and verify the imported data before switching namespaces. Never use `down -v` as an upgrade step.
 
@@ -519,7 +525,9 @@ curl -H "Authorization: Bearer <token>" \
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `INDENTIADB_URL` | IndentiaDB CE base URL | `http://127.0.0.1:7001` |
-| `INDENTIADB_NAMESPACE` | Prefix for the installation’s graphs | `pulsar-console` |
+| `INDENTIADB_NAMESPACE` | Private storage namespace | `pulsar-console` |
+| `INDENTIA_TENANT_SLUG` | Registered installation slug for domain graphs | Uses the namespace if valid |
+| `IRI_BASE` | Instance IRI base, including any realm and trailing slash | `https://id.indentia.ai/` |
 | `INDENTIADB_TOKEN` | Bearer token from BWS for the protected endpoint | — |
 | `INDENTIADB_TIMEOUT` | HTTP timeout in seconds | `30` |
 | `WORKERS` | Single API process including the scheduler | `1` |

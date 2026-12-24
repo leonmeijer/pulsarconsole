@@ -121,7 +121,7 @@ async def migrate(source):
         store = session.store
         marker = store.iri("import")
         if session.revision or await store.select(f"""SELECT ?g WHERE {{ GRAPH ?g {{ ?s ?p ?o }}
-            FILTER (STRSTARTS(STR(?g),"{store.prefix}")) }} LIMIT 1"""):
+            FILTER (STRSTARTS(STR(?g),"{store.prefix}") || STRSTARTS(STR(?g),"{store.source}")) }} LIMIT 1"""):
             raise ValueError("Target namespace already in use")
         if not await store.update(
             f"""INSERT {{ GRAPH {marker} {{ {marker} <urn:pc:status> "loading" }} }}

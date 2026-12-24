@@ -1,12 +1,16 @@
 """Statistics collection tasks."""
 
+import asyncio
 from datetime import UTC, datetime
+from itertools import batched
 from uuid import UUID
 
+from app.config import settings
 from app.core.database import worker_session_factory
 from app.core.events import event_bus
 from app.core.logging import get_logger
 from app.models.stats import BrokerStats, SubscriptionStats, TopicStats
+from app.ontology.observations import Topology
 from app.repositories.environment import EnvironmentRepository
 from app.repositories.stats import Measurements
 from app.services.pulsar_admin import PulsarAdminService
@@ -25,6 +29,41 @@ async def _get_pulsar_client() -> tuple[PulsarAdminService, UUID] | tuple[None, 
         return PulsarAdminService(admin_url=env.admin_url, auth_token=token), env.id
 
 
+def _clients(stats: dict) -> dict:
+    def names(entries, key):
+        return sorted(
+            {
+                entry[key]
+                for entry in entries or []
+                if isinstance(entry, dict) and isinstance(entry.get(key), str) and entry[key]
+            }
+        )
+
+    subscriptions = stats.get("subscriptions") or {}
+    return {
+        "producers": names(stats.get("publishers"), "producerName"),
+        "subscriptions": {
+            name: names(details.get("consumers"), "consumerName")
+            for name, details in subscriptions.items()
+            if isinstance(details, dict)
+        },
+    }
+
+
+async def _enrich(client, rows, topology):
+    async def fetch(row):
+        metadata = await client.topic_metadata(row.tenant, row.namespace, row.topic)
+        topology.topics[row.id].update(metadata)
+
+    # At most eight additional requests in flight. One budget for the entire sweep.
+    try:
+        async with asyncio.timeout(5):
+            for page in batched(rows, 4):
+                await asyncio.gather(*(fetch(row) for row in page))
+    except TimeoutError:
+        logger.warning("Pulsar metadata deadline reached, keeping collected observations")
+
+
 async def _collect_topic_stats_async():
     """Async implementation of topic stats collection."""
     client, env_id = await _get_pulsar_client()
@@ -38,18 +77,28 @@ async def _collect_topic_stats_async():
         tenants = await client.get_tenants()
 
         all_stats = []
+        topology = Topology()
         for tenant in tenants:
+            try:
+                info = await client.get_tenant(tenant)
+                topology.clusters[tenant] = [
+                    c for c in info.get("allowedClusters") or [] if isinstance(c, str) and c
+                ]
+            except Exception:
+                logger.warning("Tenant cluster list unavailable", tenant=tenant)
+                topology.clusters[tenant] = []
             try:
                 namespaces = await client.get_namespaces(tenant)
                 for ns_full in namespaces:
                     ns = ns_full.split("/")[-1] if "/" in ns_full else ns_full
                     try:
+                        topology.namespaces.add((tenant, ns))
                         # Get persistent topics
                         topics = await client.get_topics(tenant, ns, persistent=True)
                         for topic_full in topics:
                             try:
                                 # Extract topic name
-                                parts = topic_full.replace("persistent://", "").split("/")
+                                parts = topic_full.removeprefix("persistent://").split("/", 2)
                                 topic_name = parts[-1] if len(parts) > 2 else topic_full
 
                                 stats = await client.get_topic_stats(topic_full)
@@ -67,6 +116,7 @@ async def _collect_topic_stats_async():
                                     backlog_size=int(stats.get("backlogSize", 0)),
                                     collected_at=datetime.now(UTC),
                                 )
+                                topology.topics[topic_stats.id] = _clients(stats)
                                 all_stats.append(topic_stats)
                             except Exception as e:
                                 logger.warning(
@@ -87,9 +137,12 @@ async def _collect_topic_stats_async():
                     error=str(e),
                 )
 
+        await _enrich(client, all_stats, topology)
         # Batch insert stats
         async with worker_session_factory() as session:
-            collected = await Measurements(session, env_id).publish(TopicStats, all_stats)
+            collected = await Measurements(session, env_id).publish(
+                TopicStats, all_stats, topology=topology
+            )
 
         # Trigger real-time UI refresh for stats and lists
         # This ensures changes made outside the console are eventually reflected
@@ -124,7 +177,7 @@ async def _collect_subscription_stats_async():
                         topics = await client.get_topics(tenant, ns, persistent=True)
                         for topic_full in topics:
                             try:
-                                parts = topic_full.replace("persistent://", "").split("/")
+                                parts = topic_full.removeprefix("persistent://").split("/", 2)
                                 topic_name = parts[-1] if len(parts) > 2 else topic_full
 
                                 stats = await client.get_topic_stats(topic_full)
@@ -199,7 +252,11 @@ async def _collect_broker_stats_async():
                 )
 
         async with worker_session_factory() as session:
-            collected = await Measurements(session, env_id).publish(BrokerStats, all_stats)
+            collected = await Measurements(session, env_id).publish(
+                BrokerStats,
+                all_stats,
+                topology=Topology(brokers={settings.pulsar_cluster: brokers}),
+            )
 
         # Trigger UI refresh for brokers
         await event_bus.publish("BROKERS_UPDATED")

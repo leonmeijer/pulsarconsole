@@ -1,0 +1,880 @@
+@prefix igov: <https://id.indentia.ai/governance/> .
+@prefix iid: <https://id.indentia.ai/identity/> .
+@prefix imsg: <https://id.indentia.ai/messaging/> .
+@prefix ionto: <https://id.indentia.ai/ontology/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix shape: <https://id.indentia.ai/ontology/shape/_/pulsar-console/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+shape:AggregationProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:aggregationKey,
+        shape:aggregationType,
+        shape:computedAt,
+        shape:createdAt,
+        shape:inEnvironment,
+        shape:topicCount,
+        shape:totalBacklog,
+        shape:totalMsgRateIn,
+        shape:totalMsgRateOut,
+        shape:totalStorageSize,
+        shape:updatedAt ;
+    sh:targetClass imsg:PulsarAggregation ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:BatchProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:at,
+        shape:count,
+        shape:encoding ;
+    sh:targetClass imsg:PulsarBatch ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:BrokerProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:name ;
+    sh:targetClass imsg:PulsarBroker ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:BrokerStatsProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:brokerUrl,
+        shape:collectedAt,
+        shape:connectionCount,
+        shape:cpuUsage,
+        shape:createdAt,
+        shape:directMemoryUsage,
+        shape:inEnvironment,
+        shape:memoryUsage,
+        shape:msgRateIn,
+        shape:msgRateOut,
+        shape:updatedAt ;
+    sh:targetClass imsg:PulsarBrokerStats ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:Class a sh:NodeShape ;
+    sh:property shape:term-comment,
+        shape:term-label ;
+    sh:targetClass owl:Class ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "T" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:ClusterProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:name ;
+    sh:targetClass imsg:PulsarCluster ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:ConsumerProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:name ;
+    sh:targetClass imsg:PulsarConsumer ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:DatatypeProperty a sh:NodeShape ;
+    sh:property shape:term-comment,
+        shape:term-domain,
+        shape:term-label,
+        shape:term-range ;
+    sh:targetClass owl:DatatypeProperty ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "T" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:EnvironmentProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:name ;
+    sh:targetClass imsg:PulsarEnvironment ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:NamespaceProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:name ;
+    sh:targetClass imsg:PulsarNamespace ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:ObjectProperty a sh:NodeShape ;
+    sh:property shape:term-comment,
+        shape:term-domain,
+        shape:term-label,
+        shape:term-range ;
+    sh:targetClass owl:ObjectProperty ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "T" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:PermissionDefinitionProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:action,
+        shape:resourceLevel ;
+    sh:targetClass igov:PulsarPermissionDefinition ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:ProducerProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:name ;
+    sh:targetClass imsg:PulsarProducer ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:ResourceScopeProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:inEnvironment,
+        shape:resourceLevel ;
+    sh:targetClass igov:PulsarResourceScope ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:RolePermissionProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:action,
+        shape:appliesTo,
+        shape:definition ;
+    sh:targetClass igov:PulsarRolePermission ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:RoleProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:inEnvironment,
+        shape:name ;
+    sh:targetClass iid:PulsarRole ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:SchemaProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:schemaType ;
+    sh:targetClass imsg:PulsarSchema ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:SubscriptionProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:name ;
+    sh:targetClass imsg:PulsarSubscription ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:SubscriptionStatsProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:collectedAt,
+        shape:consumerCount,
+        shape:createdAt,
+        shape:inEnvironment,
+        shape:msgBacklog,
+        shape:msgRateOut,
+        shape:msgThroughputOut,
+        shape:namespace,
+        shape:subscription,
+        shape:tenant,
+        shape:topic,
+        shape:updatedAt ;
+    sh:targetClass imsg:PulsarSubscriptionStats ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:TenantProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:name ;
+    sh:targetClass imsg:PulsarTenant ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:TopicProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:name ;
+    sh:targetClass imsg:PulsarTopic ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:TopicStatsProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:backlogSize,
+        shape:collectedAt,
+        shape:createdAt,
+        shape:inEnvironment,
+        shape:msgRateIn,
+        shape:msgRateOut,
+        shape:msgThroughputIn,
+        shape:msgThroughputOut,
+        shape:namespace,
+        shape:partitionCount,
+        shape:storageSize,
+        shape:tenant,
+        shape:topic,
+        shape:updatedAt ;
+    sh:targetClass imsg:PulsarTopicStats ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:UserRoleProfile a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:property shape:assignedRole,
+        shape:assignedUser ;
+    sh:targetClass iid:PulsarUserRole ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-appliesTo a sh:PropertyShape ;
+    sh:class igov:PulsarResourceScope ;
+    sh:path igov:pulsarAppliesTo ;
+    sh:targetSubjectsOf igov:pulsarAppliesTo ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-assignedRole a sh:PropertyShape ;
+    sh:class iid:PulsarRole ;
+    sh:path iid:pulsarAssignedRole ;
+    sh:targetSubjectsOf iid:pulsarAssignedRole ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-assignedUser a sh:PropertyShape ;
+    sh:class iid:PulsarUser ;
+    sh:path iid:pulsarAssignedUser ;
+    sh:targetSubjectsOf iid:pulsarAssignedUser ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-batch a sh:PropertyShape ;
+    sh:class imsg:PulsarBatch ;
+    sh:path imsg:pulsarBatch ;
+    sh:targetSubjectsOf imsg:pulsarBatch ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-definition a sh:PropertyShape ;
+    sh:class igov:PulsarPermissionDefinition ;
+    sh:path igov:pulsarDefinition ;
+    sh:targetSubjectsOf igov:pulsarDefinition ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-grantsPermission a sh:PropertyShape ;
+    sh:class igov:PulsarPermission ;
+    sh:path igov:pulsarGrantsPermission ;
+    sh:targetSubjectsOf igov:pulsarGrantsPermission ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasBroker a sh:PropertyShape ;
+    sh:class imsg:PulsarBroker ;
+    sh:path imsg:pulsarHasBroker ;
+    sh:targetSubjectsOf imsg:pulsarHasBroker ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasCluster a sh:PropertyShape ;
+    sh:class imsg:PulsarCluster ;
+    sh:path imsg:pulsarHasCluster ;
+    sh:targetSubjectsOf imsg:pulsarHasCluster ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasConsumer a sh:PropertyShape ;
+    sh:class imsg:PulsarConsumer ;
+    sh:path imsg:pulsarHasConsumer ;
+    sh:targetSubjectsOf imsg:pulsarHasConsumer ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasNamespace a sh:PropertyShape ;
+    sh:class imsg:PulsarNamespace ;
+    sh:path imsg:pulsarHasNamespace ;
+    sh:targetSubjectsOf imsg:pulsarHasNamespace ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasProducer a sh:PropertyShape ;
+    sh:class imsg:PulsarProducer ;
+    sh:path imsg:pulsarHasProducer ;
+    sh:targetSubjectsOf imsg:pulsarHasProducer ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasRole a sh:PropertyShape ;
+    sh:class iid:PulsarRole ;
+    sh:path iid:pulsarHasRole ;
+    sh:targetSubjectsOf iid:pulsarHasRole ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasSample a sh:PropertyShape ;
+    sh:class imsg:PulsarObservation ;
+    sh:path imsg:pulsarHasSample ;
+    sh:targetSubjectsOf imsg:pulsarHasSample ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasSchema a sh:PropertyShape ;
+    sh:class imsg:PulsarSchema ;
+    sh:path imsg:pulsarHasSchema ;
+    sh:targetSubjectsOf imsg:pulsarHasSchema ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasSubscription a sh:PropertyShape ;
+    sh:class imsg:PulsarSubscription ;
+    sh:path imsg:pulsarHasSubscription ;
+    sh:targetSubjectsOf imsg:pulsarHasSubscription ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasTenant a sh:PropertyShape ;
+    sh:class imsg:PulsarTenant ;
+    sh:path imsg:pulsarHasTenant ;
+    sh:targetSubjectsOf imsg:pulsarHasTenant ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hasTopic a sh:PropertyShape ;
+    sh:class imsg:PulsarTopic ;
+    sh:path imsg:pulsarHasTopic ;
+    sh:targetSubjectsOf imsg:pulsarHasTopic ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:batch-hostsTopic a sh:PropertyShape ;
+    sh:class imsg:PulsarTopic ;
+    sh:path imsg:pulsarHostsTopic ;
+    sh:targetSubjectsOf imsg:pulsarHostsTopic ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "B" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:aggregationKey a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarAggregationKey ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:aggregationType a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarAggregationType ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:appliesTo a sh:PropertyShape ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:path igov:pulsarAppliesTo ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:assignedRole a sh:PropertyShape ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:path iid:pulsarAssignedRole ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:assignedUser a sh:PropertyShape ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:path iid:pulsarAssignedUser ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:at a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarAt ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:backlogSize a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarBacklogSize ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:brokerUrl a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarBrokerUrl ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:computedAt a sh:PropertyShape ;
+    sh:datatype xsd:dateTime ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarComputedAt ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:connectionCount a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarConnectionCount ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:consumerCount a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarConsumerCount ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:count a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarCount ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:cpuUsage a sh:PropertyShape ;
+    sh:datatype xsd:double ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarCpuUsage ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:definition a sh:PropertyShape ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:path igov:pulsarDefinition ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:directMemoryUsage a sh:PropertyShape ;
+    sh:datatype xsd:double ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarDirectMemoryUsage ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:encoding a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarEncoding ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:memoryUsage a sh:PropertyShape ;
+    sh:datatype xsd:double ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarMemoryUsage ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:msgBacklog a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarMsgBacklog ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:msgThroughputIn a sh:PropertyShape ;
+    sh:datatype xsd:double ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarMsgThroughputIn ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:partitionCount a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarPartitionCount ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:schemaType a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarSchemaType ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:storageSize a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarStorageSize ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:subscription a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarSubscription ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:topicCount a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarTopicCount ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:totalBacklog a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarTotalBacklog ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:totalMsgRateIn a sh:PropertyShape ;
+    sh:datatype xsd:double ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarTotalMsgRateIn ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:totalMsgRateOut a sh:PropertyShape ;
+    sh:datatype xsd:double ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarTotalMsgRateOut ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:totalStorageSize a sh:PropertyShape ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarTotalStorageSize ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:action a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path igov:pulsarAction ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:msgRateIn a sh:PropertyShape ;
+    sh:datatype xsd:double ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarMsgRateIn ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:msgThroughputOut a sh:PropertyShape ;
+    sh:datatype xsd:double ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarMsgThroughputOut ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:namespace a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarNamespace ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:resourceLevel a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path igov:pulsarResourceLevel ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:tenant a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarTenant ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:term-domain a sh:PropertyShape ;
+    sh:minCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:path rdfs:domain ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "T" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:term-range a sh:PropertyShape ;
+    sh:minCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:path rdfs:range ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "T" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:topic a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarTopic ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:collectedAt a sh:PropertyShape ;
+    sh:datatype xsd:dateTime ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarCollectedAt ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:msgRateOut a sh:PropertyShape ;
+    sh:datatype xsd:double ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarMsgRateOut ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:term-comment a sh:PropertyShape ;
+    sh:minCount 2 ;
+    sh:path rdfs:comment ;
+    sh:uniqueLang true ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "T" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:term-label a sh:PropertyShape ;
+    sh:minCount 2 ;
+    sh:path rdfs:label ;
+    sh:uniqueLang true ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "T" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:createdAt a sh:PropertyShape ;
+    sh:datatype xsd:dateTime ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarCreatedAt ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:updatedAt a sh:PropertyShape ;
+    sh:datatype xsd:dateTime ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarUpdatedAt ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:inEnvironment a sh:PropertyShape ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:path imsg:pulsarInEnvironment ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .
+
+shape:name a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1 ;
+    sh:minCount 1 ;
+    sh:path imsg:pulsarName ;
+    ionto:failMode "closed" ;
+    ionto:shaclProfile "core" ;
+    ionto:shapeClass "I" ;
+    ionto:validationEngine "pyshacl" .

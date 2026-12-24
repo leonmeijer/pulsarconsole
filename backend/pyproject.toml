@@ -1,6 +1,6 @@
 [project]
 name = "pulsar-console-api"
-version = "2.1.0"
+version = "2.2.0"
 description = "Modern Pulsar Console API - FastAPI backend"
 requires-python = ">=3.12"
 license = "Apache-2.0"
@@ -12,7 +12,6 @@ dependencies = [
     "fastapi>=0.168.4",
     "uvicorn[standard]>=0.58.0",
     "python-multipart>=0.0.37",
-
 
     # HTTP Client (Pulsar Admin API)
     "httpx>=0.29.0",
@@ -35,6 +34,10 @@ dependencies = [
     "opentelemetry-instrumentation-httpx>=0.67b2",
     "opentelemetry-exporter-otlp>=1.46.2",
     "elastic-apm>=6.26.3",
+
+    # Ontology and SHACL validation
+    "rdflib>=7.1,<8",
+    "pyshacl>=0.40.2",
 ]
 
 [project.optional-dependencies]
@@ -47,6 +50,7 @@ dev = [
     "ruff>=0.17.8",
     "mypy>=2.5.0",
     "pre-commit>=4.7.0",
+    "pyyaml>=6.0",
 ]
 
 [build-system]
