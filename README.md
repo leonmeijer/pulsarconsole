@@ -76,9 +76,44 @@ The dashboard checks **Pulsar**, **IndentiaDB** and **Scheduler**. If it still s
 ### Message Operations
 | Feature | Description |
 |---------|-------------|
+| **Send message** | Compose text or JSON, validate against a schema and optionally draft with an OpenAI-compatible model |
 | **Message Browser** | Inspect messages in subscriptions without consuming them |
 | **Message Details** | View payload, properties, publish time, and message metadata |
 | **Backlog Management** | Clear backlogs, skip messages, seek to timestamp |
+
+#### Send a message
+
+Open a persistent topic and choose **Send message**. For example, open
+`/tenants/public/namespaces/default/topics/compare-01?compose=1` if that topic exists.
+You need **produce** permission for the topic when RBAC is enabled.
+
+1. Enter a message body of up to 256 KiB. Optionally add a key and a JSON object of string properties.
+2. Select **Validate**. Editing the message, key, properties or schema invalidates the check.
+3. Choose **Send message** once. The API reads the current schema again and revalidates the input. A successful response shows the broker's message ID. If delivery is uncertain, check **Browse** before trying again.
+
+| Topic registry | Input and validation |
+| --- | --- |
+| No schema or STRING | Enter UTF-8 text or choose **JSON**. Paste an optional JSON Schema to check this draft only. **Use example schema** requires an integer `id`, so `{"id":42}` passes and `{"id":"42"}` fails. |
+| JSON or AVRO | Use JSON input. The editor displays the registered version and definition. For an Avro record, include each declared field. Pulsar encodes the message for that version. |
+| Other types | Sending is disabled. |
+
+The composer does not register schemas. Schema references must resolve locally.
+The configured Pulsar HTTP endpoint must expose the WebSocket producer at `/ws/v2/producer`
+for topics without a schema and the REST producer at `/topics/persistent` for registered schemas.
+The Console does not automatically retry a publish.
+
+#### Optional AI drafts
+
+Set `OPENAI_BASE_URL` (including the API prefix, e.g. `http://llm:8000/v1`) and
+`OPENAI_MODEL` on the **API** service. If the endpoint requires authentication, inject
+`OPENAI_API_KEY` via Bitwarden Secrets Manager. Keep only a `bws://<SECRET_ID>` reference
+in local configuration. Recreate the API with `bws run -- docker compose up -d --force-recreate api`.
+
+**Generate draft** calls the configured model's `/chat/completions` endpoint with your
+instructions and the selected schema. Check that the model may receive both. The Console
+excludes existing messages, the editor body, key and properties. Review and edit the result,
+then validate and send it yourself. Without a configured model and endpoint, the editor
+works without AI.
 
 ### Security & Access Control
 | Feature | Description |

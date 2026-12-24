@@ -13,6 +13,11 @@ dependencies = [
     "uvicorn[standard]>=0.58.0",
     "python-multipart>=0.0.37",
 
+    # Message validation and Pulsar WebSocket producer
+    "jsonschema>=4.23,<5",
+    "avro>=1.12,<2",
+    "websockets>=15,<18",
+
     # HTTP Client (Pulsar Admin API)
     "httpx>=0.29.0",
 

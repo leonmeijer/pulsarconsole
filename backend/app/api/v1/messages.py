@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Query
 
 from app.api.deps import CurrentApprovedUser, MessageBrowserSvc, SessionId
+from app.api.v1.producer import router as producer_router
 from app.schemas import (
     BrowseMessagesRequest,
     BrowseMessagesResponse,
@@ -16,6 +17,7 @@ router = APIRouter(
     prefix="/tenants/{tenant}/namespaces/{namespace}/topics/{topic}/messages",
     tags=["Messages"],
 )
+router.include_router(producer_router)
 
 
 @router.post(

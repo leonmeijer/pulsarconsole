@@ -1,3 +1,4 @@
+import MessageComposer from "@/components/MessageComposer";
 import { motion } from "framer-motion";
 import {
     RefreshCcw,
@@ -27,7 +28,7 @@ import {
     AlertTriangle,
 } from "lucide-react";
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useTopic, useSubscriptions, useBrowseMessages, useExamineMessages, useDeleteTopic, useTruncateTopic, queryKeys } from "@/api/hooks";
 import { useAutoRefresh, formatLastRefresh } from "@/hooks/useAutoRefresh";
@@ -574,6 +575,15 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
 
 export default function TopicDetailPage() {
     const { tenant, namespace, topic } = useParams<{ tenant: string; namespace: string; topic: string }>();
+    const [search, setSearch] = useSearchParams();
+    const composing = search.get("compose") === "1";
+    const resource = `${tenant}/${namespace}/${topic}`;
+    const setComposer = (open: boolean) => {
+        const next = new URLSearchParams(search);
+        if (open) next.set("compose", "1");
+        else next.delete("compose");
+        setSearch(next, { replace: !open });
+    };
     const navigate = useNavigate();
 
     const {
@@ -582,7 +592,7 @@ export default function TopicDetailPage() {
         refresh,
         lastRefresh,
     } = useAutoRefresh({
-        enabled: true,
+        enabled: !composing,
         interval: 10000, // 10 seconds
         queryKeys: [
             queryKeys.topic(tenant!, namespace!, topic!),
@@ -641,6 +651,20 @@ export default function TopicDetailPage() {
         }
     };
 
+    if (composing && tenant && namespace && topic) {
+        return (
+            <PermissionGate action="produce" resourceLevel="topic" resourcePath={resource} showDenied>
+                <MessageComposer
+                    key={resource}
+                    tenant={tenant}
+                    namespace={namespace}
+                    topic={topic}
+                    onClose={() => setComposer(false)}
+                />
+            </PermissionGate>
+        );
+    }
+
     return (
         <div className="space-y-8">
             <div className="flex items-center justify-between">
@@ -691,12 +715,23 @@ export default function TopicDetailPage() {
                             Delete
                         </button>
                     </PermissionGate>
+                    <PermissionGate action="produce" resourceLevel="topic" resourcePath={resource}>
+                        <button
+                            type="button"
+                            onClick={() => setComposer(true)}
+                            disabled={!topicData || topicLoading}
+                            className="flex items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                        >
+                            <Send size={18} />
+                            Send message
+                        </button>
+                    </PermissionGate>
                     <button
                         type="button"
                         onClick={handleBrowseLatest}
                         disabled={!topicData || topicLoading}
                         title="Browse latest messages"
-                        className="flex items-center gap-2 px-4 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all active:scale-95"
+                        className="flex items-center gap-2 border border-border hover:bg-muted"
                     >
                         <Eye size={18} />
                         Browse

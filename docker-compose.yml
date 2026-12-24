@@ -64,6 +64,9 @@ services:
       - INDENTIA_TENANT_SLUG=${INDENTIA_TENANT_SLUG:-}
       - IRI_BASE=${IRI_BASE:-https://id.indentia.ai/}
       - INDENTIADB_TOKEN
+      - OPENAI_BASE_URL
+      - OPENAI_MODEL
+      - OPENAI_API_KEY
       - PULSAR_ADMIN_URL=${PULSAR_ADMIN_URL:-http://pulsar:8080}
       - PULSAR_AUTH_TOKEN
       - SECRET_KEY
