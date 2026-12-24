@@ -70,18 +70,31 @@ function SymbolIcon({ node }: { node: Entity }) {
     const Icon = types[node.kind][1];
     return <span className="kg-symbol" style={tint(node)}><Icon size={16} /></span>;
 }
-const width = 151, height = 50, gap = 48;
+const width = 164, height = 50, gap = 45;
 function layout(snapshot: Snapshot, active: string) {
     const {nodes, edges} = snapshot;
-    // Keep large graphs traversable without rendering thousands of controls.
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    const level = (id: string) => types[byId.get(id)!.kind][0];
     const ids = new Set([active]);
+    // Neighbours stay readable even when a role has hundreds of grants.
+    // The full set is still available in search and in the relationship list.
     if (nodes.length <= 28) nodes.forEach(n => ids.add(n.id));
-    else for (let depth = 0; depth < 3; depth++) {
-        const previous = new Set(ids);
-        for (const e of edges) {
-            if (ids.size >= 24) break;
-            if (previous.has(e.source)) ids.add(e.target);
-            if (previous.has(e.target)) ids.add(e.source);
+    else {
+        const counts = new Map([[level(active), 1]]);
+        for (let depth = 0; depth < 3; depth++) {
+            const previous = new Set(ids);
+            const next = new Set<string>();
+            for (const e of edges) {
+                if (previous.has(e.source)) next.add(e.target);
+                if (previous.has(e.target)) next.add(e.source);
+            }
+            const sorted = [...next].sort((a,b) => byId.get(a)!.name.localeCompare(byId.get(b)!.name));
+            for (const id of sorted) {
+                const col = level(id), count = counts.get(col) ?? 0;
+                if (ids.has(id) || count >= 6) continue;
+                ids.add(id);
+                counts.set(col, count+1);
+            }
         }
     }
     const columns = new Map<number, Entity[]>();
@@ -94,10 +107,16 @@ function layout(snapshot: Snapshot, active: string) {
     const ordered = [...columns.entries()].sort(([a],[b]) => a-b).map(([,list]) => list);
     const h = Math.max(360, ...ordered.map(list => list.length * 74 + 24));
     const w = ordered.length * (width + gap) - gap + 38;
+    const parent = new Map(edges.filter(edge => edge.predicate === "appliesTo").map(edge => [edge.target, edge.source]));
     const positions = new Map<string,{x:number; y:number; node:Entity}>();
     ordered.forEach((list,col) => {
         const step = Math.min(115, (h - 20) / list.length);
-        list.sort((a,b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+        list.sort((a,b) => {
+            const originA = positions.get(parent.get(a.id) ?? "");
+            const originB = positions.get(parent.get(b.id) ?? "");
+            if (originA && originB) return originA.y - originB.y;
+            return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+        });
         list.forEach((node,index) => positions.set(node.id, {
             node, x: 19 + col * (width + gap),
             y: h/2 + (index - (list.length - 1)/2) * step - height/2,
@@ -107,10 +126,11 @@ function layout(snapshot: Snapshot, active: string) {
         .map(e => {
             const a = positions.get(e.source)!, b = positions.get(e.target)!;
             const x1 = a.x+width, x2 = b.x, y1 = a.y+height/2, y2 = b.y+height/2;
-            const d = e.predicate === "hostsTopic"
-                ? "M " + x1 + " " + y1 + " C " + (x1+50) + " " + y1 + " " + (x1+15) + " " + (h-10) + " " + (x1+75) + " " + (h-10) +
-                  " H " + (x2-42) + " C " + (x2-15) + " " + (h-10) + " " + (x2-32) + " " + y2 + " " + x2 + " " + y2
-                : "M " + x1 + " " + y1 + " C " + (x1+28) + " " + y1 + " " + (x2-28) + " " + y2 + " " + x2 + " " + y2;
+            const rail = y1 <= h/2 ? 10 : h - 10;
+            const d = e.predicate === "hostsTopic" && x2 - x1 > width
+                ? `M ${x1} ${y1} C ${x1+50} ${y1} ${x1+15} ${rail} ${x1+75} ${rail} H ${x2-42}
+                    C ${x2-15} ${rail} ${x2-32} ${y2} ${x2} ${y2}`
+                : `M ${x1} ${y1} C ${x1+28} ${y1} ${x2-28} ${y2} ${x2} ${y2}`;
             return { ...e, d, lit: e.source === active || e.target === active };
         }).sort((a,b) => Number(a.lit)-Number(b.lit));
     return {positions, lines, w, h};
@@ -122,7 +142,8 @@ function Diagram({data,selected,choose}: Selection) {
     const [bounds, setBounds] = useState({w:800,h:500});
     const [zoom,setZoom] = useState(1);
     const {positions, lines, w, h} = useMemo(() => layout(data,selected.id), [data,selected.id]);
-    const scale = Math.max(0.7, Math.min(1.16, bounds.w/w, bounds.h/h)) * zoom;
+    const fit = Math.min(1.16, bounds.w/w, bounds.h/h);
+    const scale = Math.max(0.78, fit) * zoom;
     useLayoutEffect(() => {
         const panel = frame.current;
         if (!panel || typeof ResizeObserver === "undefined") return;
@@ -147,15 +168,18 @@ function Diagram({data,selected,choose}: Selection) {
                     {[...positions.values()].map(({node,x,y}) => <button key={node.id} className="kg-node"
                         style={{...tint(node),left:x,top:y,width,height}} aria-pressed={node.id===selected.id}
                         onClick={() => choose(node.id)} title={node.kind+" · "+node.name}>
-                        <SymbolIcon node={node} /><span><small>{node.kind}</small><b>{node.name}</b></span>
+                        <SymbolIcon node={node} /><span>
+                            <small>{node.kind === "ResourceScope" ? "Resource scope" : node.kind}</small>
+                            <b>{node.kind === "ResourceScope" ? [node.properties.resourceLevel,node.name].join(" · ") : node.name}</b>
+                        </span>
                     </button>)}
                 </div>
             </div>
         </div>
         <div className="kg-controls">
             <span>{positions.size} of {data.nodes.length} resources</span>
-            <button aria-label="Zoom out" disabled={zoom<=0.6} onClick={() => setZoom(Math.max(.6,zoom-.2))}><Minus /></button>
-            <button aria-label="Fit graph" title="Fit graph" onClick={() => setZoom(1)}><Maximize /></button>
+            <button aria-label="Zoom out" disabled={zoom<=0.5} onClick={() => setZoom(Math.max(.5,zoom-.2))}><Minus /></button>
+            <button aria-label="Fit graph" title="Fit graph" onClick={() => setZoom(fit/Math.max(0.78,fit))}><Maximize /></button>
             <button aria-label="Zoom in" disabled={zoom>=1.8} onClick={() => setZoom(Math.min(1.8,zoom+.2))}><Plus /></button>
         </div>
     </div>;
@@ -163,8 +187,13 @@ function Diagram({data,selected,choose}: Selection) {
 
 function Details({data,selected,choose}: Selection) {
     const [copy,setCopy] = useState("");
+    const [filter,setFilter] = useState("");
     const byId = new Map(data.nodes.map(n => [n.id,n]));
     const links = data.edges.filter(e => e.source===selected.id || e.target===selected.id);
+    const visible = links.filter(edge => {
+        const other = byId.get(edge.source===selected.id ? edge.target : edge.source)!;
+        return (other.kind+" "+other.name).toLowerCase().includes(filter.trim().toLowerCase());
+    });
     const to = destination(selected);
     return <aside className="kg-details" aria-label="Resource details">
         <div className="kg-heading"><SymbolIcon node={selected} /><div><small>{selected.kind}</small><h2>{selected.name}</h2></div></div>
@@ -180,7 +209,10 @@ function Details({data,selected,choose}: Selection) {
             <div key={key}><dt>{title}</dt><dd>{display(key,selected.properties[key])}</dd></div>)}</dl>
         <h3>Relationships <span>{links.length}</span></h3>
         {links.length === 0 && <p>No relationships in this snapshot.</p>}
-        {links.map(edge => {
+        {links.length > 6 && <input className="kg-related" aria-label="Filter relationships"
+            placeholder="Filter relationships" value={filter} onChange={event => setFilter(event.target.value)} />}
+        {links.length > 0 && !visible.length && <p>No matching relationships.</p>}
+        {visible.map(edge => {
             const outgoing = edge.source===selected.id;
             const other = byId.get(outgoing ? edge.target : edge.source)!;
             const Direction = outgoing ? ArrowUpRight : ArrowDownLeft;
@@ -211,7 +243,7 @@ function Explorer({data}: {data:Snapshot}) {
                 <div className="kg-results">
                     <small>{matches.length} matches</small>
                     {matches.slice(0,100).map(n=><button key={n.id} onClick={()=>choose(n.id)}>
-                        <SymbolIcon node={n}/><span><b>{n.name}</b><small>{[n.kind,n.properties.tenant,n.properties.namespace].filter(Boolean).join(" · ")}</small></span>
+                        <SymbolIcon node={n}/><span><b>{n.name}</b><small>{[n.kind,n.properties.tenant,n.properties.namespace,n.properties.resourceLevel].filter(Boolean).join(" · ")}</small></span>
                     </button>)}
                     {matches.length>100 && <small>Refine your search to see more results.</small>}
                 </div></>}

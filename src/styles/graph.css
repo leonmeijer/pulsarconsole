@@ -24,7 +24,7 @@
   border-radius:7px;
   z-index:3;
 }
-.kg-search input { width:100%; min-width:0; color:var(--foreground); font-size:13px; }
+.pc-shell .kg-search input { border:0; background:none; box-shadow:none; width:100%; min-width:0; color:var(--foreground); font-size:13px; }
 .kg-search:focus-within { outline:2px solid var(--ring); }
 .pc-shell .kg-search input:focus-visible { outline:none; }
 .kg-results {
@@ -68,7 +68,7 @@
 .kg-world path.kg-lit { stroke:var(--primary); stroke-width:2.2; }
 .kg-node {
   position:absolute;
-  padding:6px 8px;
+  padding:6px 7px;
   text-align:left;
   border:1px solid color-mix(in srgb,var(--node) 23%,var(--border));
   border-radius:9px;
@@ -81,6 +81,8 @@
   background:color-mix(in srgb,var(--node) 7%,var(--card));
   box-shadow:0 0 0 3px color-mix(in srgb,var(--node) 15%,transparent);
 }
+.kg .kg-symbol svg { color:var(--node); }
+.kg-related { width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; margin-bottom:5px; background:var(--background); }
 .kg-symbol {
   width:29px;
   height:29px;
@@ -120,7 +122,9 @@
   min-width:0;
   overscroll-behavior:contain;
 }
-.kg-heading .kg-symbol { width:36px; height:36px; }
+.kg-heading .kg .kg-symbol svg { color:var(--node); }
+.kg-related { width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; margin-bottom:5px; background:var(--background); }
+.kg-symbol { width:36px; height:36px; }
 .kg-heading>div { min-width:0; }
 .kg-heading h2 { overflow-wrap:anywhere; }
 .kg-action { flex-wrap:wrap; margin-top:12px; gap:8px; }
