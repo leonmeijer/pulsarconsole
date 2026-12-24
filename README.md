@@ -1,159 +1,157 @@
-# Pulsar Console
+<p align="center">
+  <img src="public/favicon.svg" alt="" width="56" height="56">
+</p>
 
-A modern, real-time management UI for Apache Pulsar.
+<h1 align="center">Pulsar Console</h1>
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![React](https://img.shields.io/badge/React-19-61dafb.svg)
-![TypeScript](https://img.shields.io/badge/TypeScript-7.1-3178c6.svg)
-![Python](https://img.shields.io/badge/Python-3.15-3776ab.svg)
+<p align="center">
+  <strong>A web console for Apache Pulsar.</strong><br>
+  Track broker health, find subscriptions falling behind, and inspect messages from your browser.
+</p>
 
-## What is Pulsar Console?
+<p align="center">
+  <a href="https://github.com/leonmeijer/pulsarconsole/releases/latest"><img src="https://img.shields.io/github/v/release/leonmeijer/pulsarconsole" alt="Latest release"></a>
+  <a href="https://github.com/leonmeijer/pulsarconsole/actions/workflows/checks.yml"><img src="https://github.com/leonmeijer/pulsarconsole/actions/workflows/checks.yml/badge.svg?branch=main" alt="Build and test checks"></a>
+  <a href="https://github.com/leonmeijer/pulsarconsole"><img src="https://img.shields.io/badge/Star%20on%20GitHub-24292f?logo=github&amp;logoColor=white" alt="Star on GitHub"></a>
+</p>
 
-**Pulsar Console** is a comprehensive web-based management interface for [Apache Pulsar](https://pulsar.apache.org/), the cloud-native distributed messaging and streaming platform. It provides DevOps teams, developers, and platform engineers with an intuitive way to:
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#what-you-can-do">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#deploy-and-upgrade">Deploy and upgrade</a>
+</p>
 
-- **Monitor** cluster health, message throughput, and broker status in real-time
-- **Manage** tenants, namespaces, topics, and subscriptions through a visual interface
-- **Debug** message flow by browsing messages without consuming them
-- **Administer** user access with role-based permissions
-- **Operate** multiple Pulsar clusters (dev, staging, production) from a single dashboard
+![Pulsar Console dashboard with broker health, message rates, and subscription backlog](docs/screenshots/dashboard.png)
 
-Unlike the basic Pulsar Manager, Pulsar Console offers a modern dark-themed UI, real-time updates, global search, and enterprise features like OIDC authentication and granular RBAC.
+## Quick start
 
-## Key Features
-
-### Cluster Management
-| Feature | Description |
-|---------|-------------|
-| **Multi-Environment Support** | Manage multiple Pulsar clusters with instant switching |
-| **Real-time Dashboard** | Live cluster health, message rates, storage usage, and broker status |
-| **Broker Monitoring** | View broker details, configuration, and health metrics |
-| **Global Search** | Instantly find topics, subscriptions, consumers, namespaces, and brokers |
-
-### Resource Management
-| Feature | Description |
-|---------|-------------|
-| **Tenant Management** | Create, configure, and delete tenants with admin role assignment |
-| **Namespace Management** | Configure retention, TTL, backlog policies, and replication |
-| **Topic Management** | Create partitioned/non-partitioned topics, view statistics, configure policies |
-| **Subscription Management** | Monitor backlogs, skip messages, reset cursors, peek at messages |
-
-### Message Operations
-| Feature | Description |
-|---------|-------------|
-| **Message Browser** | Inspect messages in subscriptions without consuming them |
-| **Message Details** | View payload, properties, publish time, and message metadata |
-| **Backlog Management** | Clear backlogs, skip messages, seek to timestamp |
-
-### Security & Access Control
-| Feature | Description |
-|---------|-------------|
-| **OIDC Authentication** | Login via Zitadel, Keycloak, Auth0, Okta, Azure AD, etc. |
-| **PKCE Support** | Secure browser-based authentication without client secrets |
-| **Role-Based Access Control** | Granular permissions per user, role, and environment |
-| **API Tokens** | Generate tokens for programmatic/CI/CD access |
-| **Audit Logging** | Track all management operations with user attribution |
-
-### Pulsar Authentication Management
-| Feature | Description |
-|---------|-------------|
-| **Auth Status Dashboard** | View authentication/authorization status on the broker |
-| **Permission Management** | Manage namespace and topic permissions for roles |
-| **Superuser Management** | Configure and validate superuser access |
-
-### User Experience
-| Feature | Description |
-|---------|-------------|
-| **Favorites** | Quick access to frequently used resources |
-| **Notifications** | Automatic alerts for consumer disconnects, broker issues, storage warnings |
-| **Multiple Themes** | 8+ modern themes (Pulsar, Slate, Midnight, Obsidian, etc.) |
-| **Responsive Design** | Works on desktop and tablet |
-| **Authentication Guide** | Interactive guide for configuring Pulsar authentication |
-
-## Screenshots
-
-### Dashboard
-Real-time cluster overview with health status, message throughput, and resource usage.
-
-![Dashboard](docs/screenshots/dashboard.png)
-
-### Pulsar Authentication
-Comprehensive management of Pulsar authentication and authorization.
-
-| Status Dashboard | Configuration Guide |
-|-----------------|---------------------|
-| ![Auth Status](docs/screenshots/auth-status.png) | ![Auth Guide](docs/screenshots/auth-guide.png) |
-
-### Available Themes
-Pulsar Console comes with a variety of modern themes to suit your preference.
-
-| Pulsar Dark (Default) | Pulsar Light |
-|-----------------------|--------------|
-| ![Pulsar Dark](docs/screenshots/theme-pulsar-dark.png) | ![Pulsar Light](docs/screenshots/theme-pulsar-light.png) |
-
-| Slate Dark | Slate Light |
-|------------|-------------|
-| ![Slate Dark](docs/screenshots/theme-slate-dark.png) | ![Slate Light](docs/screenshots/theme-slate-light.png) |
-
-| Midnight | Obsidian |
-|----------|----------|
-| ![Midnight](docs/screenshots/theme-midnight.png) | ![Obsidian](docs/screenshots/theme-obsidian.png) |
-
-| Charcoal | Snowlight |
-|----------|-----------|
-| ![Charcoal](docs/screenshots/theme-charcoal.png) | ![Snowlight](docs/screenshots/theme-snowlight.png) |
-
-### Topic Detail
-Detailed topic view with statistics, subscriptions, and message browser.
-
-![Topic Detail](docs/screenshots/topic-detail.png)
-
-### Audit Logs
-Track all management operations with filtering and export capabilities.
-
-![Audit Logs](docs/screenshots/audit-logs.png)
-
-### Global Search
-Instantly find topics, subscriptions, consumers, and brokers.
-
-![Global Search](docs/screenshots/global-search.png)
-
-## Quick Start
-
-### Prerequisites
-
-Use Node.js 26 LTS, Python 3.15, uv, Docker Compose v2.24 or newer and the Bitwarden Secrets Manager CLI. The development stack includes PostgreSQL 19 and Redis 8. The optional `standalone` profile runs Pulsar 5.0.2.
-
-### Upgrading an existing installation
-
-**Before starting the new images**, follow the [Compose data migration guide](docs/data-migration.md) for PostgreSQL 16 → 19 and Redis 7 → 8. The offline migration creates backups, verifies both new volumes and runs Alembic. Retain the original volumes and the same BWS encryption key. Use the `docker-compose.migrated.yml` override on every subsequent Compose invocation for that installation. Never use `down -v` as an upgrade step.
-
-The frontend now listens on container port 8080. The Compose URL stays at http://localhost:3000. Release images come from GHCR. Set `VERSION` to a published tag containing these changes before using production Compose.
-
-### Local development
-
-Clone the repository and run the following from the project root. Keep secrets in BWS. Local .env files may contain references such as `JWT_SECRET_KEY=bws://<SECRET_ID>`. Use matching environment variable names for BWS injection. Keep the existing encryption key when upgrading.
+Run the development stack with Docker Compose and a configured [Bitwarden Secrets Manager CLI](https://bitwarden.com/help/secrets-manager-cli/). Compose builds the Console and starts a standalone Pulsar broker, PostgreSQL, and Redis. This configuration grants local administrator access without sign-in. Use it on a trusted development machine.
 
 ```bash
 git clone https://github.com/leonmeijer/pulsarconsole.git
 cd pulsarconsole
+bws run -- docker compose --profile standalone --profile full up -d --build
+```
+
+Open [Tenants](http://localhost:3000/tenants) and select **public** to explore the local broker. Check [API readiness](http://localhost:8001/ready) for the PostgreSQL, Redis, and Pulsar connections. It reports `"status": "ready"` when all three respond.
+
+The default host ports are `3000` for the Console, `8001` for the API, `5434` for PostgreSQL, `6379` for Redis, and `8080` and `6650` for Pulsar. Free those ports or override the bindings if another service uses them.
+
+Stop the stack with `down` to keep its volumes.
+
+```bash
+bws run -- docker compose --profile standalone --profile full down
+```
+
+### Connect an existing Pulsar cluster
+
+Omit the `standalone` profile when you use an existing broker. In the Console, choose **Environment → Add Environment**. Enter the Pulsar Admin API URL as seen from the API container and select the authentication mode. Click **Test**, then **Create**. Use the environment selector in the header to switch clusters.
+
+For a new installation, set `PULSAR_ADMIN_URL` before startup to provision the initial environment automatically. The API only provisions an environment this way when its environment list is empty.
+
+## What you can do
+
+| Task | In the Console |
+| --- | --- |
+| Follow cluster health | Check broker status, producer and consumer counts, message rates, throughput, and backlog. |
+| Find and inspect a topic | Search across resources, then open a topic to see its statistics, subscriptions, and message browser. Peek at messages without advancing the subscription cursor. |
+| Manage resources | Create tenants and partitioned topics, set namespace retention and backlog policies, and manage subscription cursors. |
+| Operate several clusters | Switch environments from the header and save frequently used resources as favorites. |
+| Control access and review changes | Configure OpenID Connect (OIDC), assign roles per environment, and trace management operations in the audit log. |
+| Respond to broker and consumer events | Review notifications in the Console and configure notification channels. |
+
+## Screenshots
+
+| Topic details | Global search |
+| --- | --- |
+| [![Topic statistics, subscriptions, and message browser](docs/screenshots/topic-detail.png)](docs/screenshots/topic-detail.png) | [![Search results grouped by Pulsar resource](docs/screenshots/global-search.png)](docs/screenshots/global-search.png) |
+
+<details>
+<summary>Authentication, audit logs, notifications, and themes</summary>
+
+| Broker authentication | Configuration guide |
+| --- | --- |
+| ![Broker authentication status](docs/screenshots/auth-status.png) | ![Pulsar authentication configuration guide](docs/screenshots/auth-guide.png) |
+
+| Audit log | Notifications |
+| --- | --- |
+| ![Management operations in the audit log](docs/screenshots/audit-logs.png) | ![Health and consumer notifications](docs/screenshots/notifications1.png) |
+
+| Dark themes | Light themes |
+| --- | --- |
+| [Pulsar Dark](docs/screenshots/theme-pulsar-dark.png) · [Slate Dark](docs/screenshots/theme-slate-dark.png) · [Midnight](docs/screenshots/theme-midnight.png) · [Obsidian](docs/screenshots/theme-obsidian.png) · [Charcoal](docs/screenshots/theme-charcoal.png) | [Pulsar Light](docs/screenshots/theme-pulsar-light.png) · [Slate Light](docs/screenshots/theme-slate-light.png) · [Snowlight](docs/screenshots/theme-snowlight.png) |
+
+</details>
+
+## Deploy and upgrade
+
+### Upgrade an existing installation
+
+Follow the [Compose data migration guide](docs/data-migration.md) before upgrading an installation that uses PostgreSQL 16 or Redis 7. The migration backs up and verifies both stores, then runs the database schema migrations. Retain the original volumes and the same encryption key. Once you switch to the new volumes, include `docker-compose.migrated.yml` in subsequent Compose commands for that installation.
+
+### Deploy with release images
+
+The production Compose file uses `pulsar-console-api` and `pulsar-console-ui` images from GitHub Container Registry. The published images target `linux/amd64`. Choose a published [release tag](https://github.com/leonmeijer/pulsarconsole/releases) for `VERSION`. Set `PULSAR_ADMIN_URL` and configure [Console sign-in](#console-sign-in) before exposing the service. Put a TLS reverse proxy in front of the Console.
+
+Store `POSTGRES_PASSWORD`, `SECRET_KEY`, `JWT_SECRET_KEY`, and `ENCRYPTION_KEY` in Bitwarden Secrets Manager. Inject any Redis password and Pulsar credentials from the same project. Keep secret values out of `.env` files.
+
+```bash
+VERSION=v1.8.0 bws run -- docker compose -f docker-compose.prod.yml up -d
+```
+
+The Console listens on host port `3000` and the API on `8000` in production Compose.
+
+## Authentication and permissions
+
+The Console uses OIDC to sign users in. Each environment has its own settings for how the API authenticates to Pulsar.
+
+### Console sign-in
+
+Register `https://<console-host>/login` as a redirect URI with your identity provider. The URI must match the browser-facing Console URL. Set the issuer and client ID, and enable PKCE in the provider and the Console.
+
+```dotenv
+OIDC_ENABLED=true
+OIDC_ISSUER_URL=https://auth.example.com
+OIDC_CLIENT_ID=pulsar-console
+OIDC_USE_PKCE=true
+```
+
+If your provider requires a client secret, store it as `OIDC_CLIENT_SECRET` in BWS and pass it to the API service. Apply the same approach to other secrets needed by your deployment.
+
+### Pulsar broker access
+
+Choose an authentication mode for each environment. Use token authentication for a broker that expects a Pulsar token. OIDC environments can use a service account token in `console_only` mode or forward the user's token in `passthrough` mode. Configure a separate superuser token when you need to manage broker permissions.
+
+### Roles and group mapping
+
+The first OIDC user becomes a global administrator. Administrators can assign the built-in `superuser`, `admin`, `operator`, `developer`, and `viewer` roles to users for each environment. Use **Settings → OIDC Groups** to map identity-provider groups to roles and choose whether to sync assignments on login.
+
+### API tokens
+
+Create a scoped token in **Settings → API Tokens** and store it in BWS. The token is shown once. The API accepts it as a bearer token. See the [backend guide](backend/README.md) for API documentation and [the environment example](backend/.env.example) for settings.
+
+## Develop locally
+
+Use Node.js 26, Python 3.15, uv, and Docker Compose. From the repository root, install the locked dependencies and start the backend.
+
+```bash
 npm ci
 make dev-install
-make docker-up
+bws run -- make docker-up
 bws run -- make migrate
 bws run -- make run
 ```
 
-The backend defaults to the development PostgreSQL port 5434. Existing `DATABASE_URL` settings take precedence. In a second terminal run `npm run dev` and open http://localhost:5173. To use an external broker, start only `docker compose up -d postgres redis` and configure `PULSAR_ADMIN_URL`.
+In another terminal, run `bws run -- npm run dev` and open [the Vite development server](http://localhost:5173). For background jobs, start the worker and scheduler in separate terminals with `bws run -- make run-worker` and `bws run -- make run-beat`.
 
-### Full stack in Docker
+The UI uses React, TypeScript, Vite, Tailwind CSS, and TanStack Query. The API uses FastAPI and SQLAlchemy with PostgreSQL. Redis handles caching and Celery queues. Start in [`src/`](src/) for UI work and [`backend/`](backend/) for API work.
 
-```bash
-bws run -- docker compose --profile standalone --profile full up -d --build
-```
+## Contribute
 
-Open http://localhost:3000. The API is on http://localhost:8001. Check `/ready` for connectivity to the database, Redis and Pulsar. For an external broker omit `--profile standalone` and point `PULSAR_ADMIN_URL` at a host reachable from the containers. Auto-provisioning only runs for an empty environment list. To add a connection later, open **Environment → Add Environment**, enter the admin URL and credentials, then use **Test** and **Create**.
+If Pulsar Console is useful to you, [give it a star on GitHub](https://github.com/leonmeijer/pulsarconsole). To report a bug or propose a change, [open an issue](https://github.com/leonmeijer/pulsarconsole/issues/new). Include your Console and Pulsar versions and the steps to reproduce the behavior. Screenshots help with UI issues.
 
-### Checks and toolchain
+Run the checks for the area you change before opening a pull request.
 
 ```bash
 npm run lint
@@ -162,429 +160,8 @@ npm run build
 bws run -- make test
 ```
 
-The build runs the native TypeScript 7 compiler through the `typescript-compiler` npm alias. The `typescript` package stays on 6.0.3 for the JavaScript API required by typescript-eslint. Use `npm run typecheck` to run the build compiler directly. Commit both lockfiles when changing dependencies. Docker and CI install from these lockfiles.
+Use the native TypeScript compiler via `npm run typecheck`. The `typescript` package remains on version 6 for the JavaScript API used by typescript-eslint. Update the relevant lockfile when you change dependencies.
 
-### Production Compose
+## Licensing
 
-Configure BWS entries for `POSTGRES_PASSWORD`, `SECRET_KEY`, `JWT_SECRET_KEY` and `ENCRYPTION_KEY`. Supply the broker URL and configure OIDC before exposing the service. Without OIDC, the console runs with development administrator access. Use an existing TLS reverse proxy for public traffic.
-
-```bash
-bws run -- docker compose -f docker-compose.prod.yml up -d
-```
-
----
-
-## Authentication Configuration
-
-Pulsar Console has **two independent authentication layers**:
-
-1. **Console Authentication** — How users log in to the web UI
-2. **Pulsar API Authentication** — How the Console connects to Pulsar brokers
-
-### Quick Reference
-
-| Scenario | Console Auth | Pulsar Auth | Use Case |
-|----------|--------------|-------------|----------|
-| Local development | Disabled | None | Quick testing |
-| Internal team | OIDC (PKCE) | Token | Secure internal use |
-| Production | OIDC (PKCE) | Token/OAuth | Full security |
-| Open cluster | Disabled | None | Demo/playground |
-
----
-
-## Console Authentication (User Login)
-
-Controls how users authenticate to the Pulsar Console web interface.
-
-### Option 1: No Authentication (Development)
-
-Users can access the Console without logging in. A default admin user is created automatically.
-
-```bash
-# backend/.env
-OIDC_ENABLED=false
-```
-
-**When to use:** Local development, demos, trusted networks.
-
-### Option 2: OIDC with PKCE (Recommended)
-
-Users authenticate via an OIDC provider using PKCE (Proof Key for Code Exchange). This is the most secure option for browser-based applications.
-
-```bash
-# backend/.env
-OIDC_ENABLED=true
-OIDC_ISSUER_URL=https://auth.example.com
-OIDC_CLIENT_ID=pulsar-console
-OIDC_USE_PKCE=true
-# OIDC_CLIENT_SECRET is NOT required with PKCE
-```
-
-**Supported providers:** Zitadel, Keycloak, Auth0, Okta, Azure AD, Google, and any OpenID Connect compliant provider.
-
-#### What is PKCE?
-
-PKCE (Proof Key for Code Exchange) is a security extension to OAuth 2.0 designed for public clients (like browser-based SPAs) that cannot securely store a client secret.
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Traditional OAuth (NOT recommended for browsers)           │
-│                                                             │
-│  Browser ──► Backend ──► OIDC Provider                     │
-│                 │                                           │
-│                 └── Client Secret (exposed risk!)          │
-└─────────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────┐
-│  PKCE Flow (Recommended)                                    │
-│                                                             │
-│  Browser ──► Backend ──► OIDC Provider                     │
-│     │                         │                             │
-│     └── code_verifier ────────┘                            │
-│         (one-time, cryptographic proof)                    │
-│                                                             │
-│  ✓ No client secret needed                                 │
-│  ✓ Secure against authorization code interception          │
-└─────────────────────────────────────────────────────────────┘
-```
-
-#### OIDC Provider Setup
-
-**Zitadel:**
-1. Create a new Application (Type: Web)
-2. Set Authentication Method to **PKCE**
-3. Add Redirect URI: `http://localhost:8000/api/v1/auth/callback`
-4. Copy the Client ID to your `.env`
-
-**Keycloak:**
-1. Create a new Client
-2. Set Access Type to **public**
-3. Enable **Standard Flow**
-4. Set Valid Redirect URIs: `http://localhost:8000/api/v1/auth/callback`
-
-**Auth0:**
-1. Create a new Application (Type: Single Page Application)
-2. PKCE is enabled by default for SPAs
-3. Add Callback URL: `http://localhost:8000/api/v1/auth/callback`
-
-### Option 3: OIDC with Client Secret
-
-For environments where PKCE is not supported, you can use the traditional client secret flow.
-
-```bash
-# backend/.env
-OIDC_ENABLED=true
-OIDC_ISSUER_URL=https://auth.example.com
-OIDC_CLIENT_ID=pulsar-console
-OIDC_CLIENT_SECRET=bws://<SECRET_ID>
-OIDC_USE_PKCE=false
-```
-
-**When to use:** Legacy OIDC providers that don't support PKCE.
-
-### All Console Auth Environment Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `OIDC_ENABLED` | Enable OIDC authentication | `false` |
-| `OIDC_ISSUER_URL` | OIDC provider URL (e.g., `https://auth.example.com`) | — |
-| `OIDC_CLIENT_ID` | OAuth client ID | — |
-| `OIDC_CLIENT_SECRET` | OAuth client secret (optional with PKCE) | — |
-| `OIDC_USE_PKCE` | Use PKCE flow (recommended) | `true` |
-| `OIDC_SCOPES` | OAuth scopes to request | `openid profile email` |
-
----
-
-## Pulsar API Authentication
-
-Controls how the Console backend connects to Pulsar brokers. This is configured **per environment** in the UI.
-
-### Option 1: No Authentication
-
-For Pulsar clusters without authentication enabled.
-
-```yaml
-# Environment settings in UI
-Auth Mode: none
-```
-
-### Option 2: Token Authentication
-
-Use a static JWT token for authentication. This is the most common setup.
-
-```yaml
-# Environment settings in UI
-Auth Mode: token
-Token: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...
-```
-
-**Generating a Pulsar token:**
-```bash
-# Using pulsar-admin CLI
-bin/pulsar tokens create --secret-key file:///path/to/secret.key \
-    --subject admin
-
-# Or using the Pulsar Docker container
-docker exec -it pulsar bin/pulsar tokens create \
-    --secret-key file:///pulsar/tokens/secret.key \
-    --subject admin
-```
-
-### Option 3: OAuth/OIDC (Client Credentials)
-
-For Pulsar clusters configured with OAuth authentication.
-
-```yaml
-# Environment settings in UI
-Auth Mode: oidc
-OIDC Mode: passthrough  # or console_only
-```
-
-**Note:** Pulsar uses **Client Credentials** flow (machine-to-machine), not PKCE. This is expected behavior since Pulsar clients are backend services, not interactive browser applications.
-
-### Superuser Token
-
-For managing Pulsar authentication settings (enabling/disabling auth, managing permissions), you can configure a separate superuser token:
-
-```yaml
-# Environment settings in UI
-Superuser Token: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...
-```
-
-This token is used for privileged operations like:
-- Viewing authentication status
-- Managing namespace/topic permissions
-- RBAC synchronization with Pulsar
-
----
-
-## Environment Configuration
-
-### Adding a New Environment
-
-1. Navigate to **Settings > Environments**
-2. Click **Add Environment**
-3. Configure:
-
-| Setting | Description | Example |
-|---------|-------------|---------|
-| Name | Display name | `Production` |
-| Admin URL | Pulsar Admin REST API | `https://pulsar.example.com:8443` |
-| Auth Mode | `none`, `token`, or `oidc` | `token` |
-| Token | JWT token (if using token auth) | `eyJ...` |
-| Superuser Token | Token for auth management | `eyJ...` |
-| RBAC Enabled | Enable role-based permissions | `true` |
-
-4. Click **Test Connection** to verify
-5. Click **Save**
-
-### Switching Environments
-
-Use the environment selector in the top-right header to switch between configured clusters.
-
----
-
-## Role-Based Access Control (RBAC)
-
-Pulsar Console includes a built-in RBAC system for managing user permissions.
-
-### Default Roles
-
-| Role | Description |
-|------|-------------|
-| `superuser` | Full access to all features including user management |
-| `admin` | Full access to Pulsar resources (tenants, namespaces, topics) |
-| `operator` | Manage topics, subscriptions, and messages |
-| `developer` | Read access plus message publishing |
-| `viewer` | Read-only access to all resources |
-
-### Permission Levels
-
-| Resource | Actions |
-|----------|---------|
-| **Tenants** | `read`, `write`, `delete` |
-| **Namespaces** | `read`, `write`, `delete` |
-| **Topics** | `read`, `write`, `delete` |
-| **Subscriptions** | `read`, `write`, `delete` |
-| **Messages** | `read`, `write` |
-| **Brokers** | `read` |
-| **Settings** | `read`, `write` |
-| **Users** | `read`, `write` |
-| **Audit** | `read` |
-
-### First User Behavior
-
-When OIDC is enabled and no users exist:
-1. The first user to log in is automatically assigned the **superuser** role
-2. Subsequent users must be approved and assigned roles by an admin
-
-### OIDC Group-to-Role Mapping
-
-Automatically assign roles based on OIDC group membership. This enables seamless integration with your identity provider's group management.
-
-#### Global Admin Groups
-
-Users in specified OIDC groups are automatically granted global admin access:
-
-```bash
-# backend/.env
-OIDC_ADMIN_GROUPS=admins,superusers,pulsar-admins
-```
-
-#### Configuration via Environment Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `OIDC_ROLE_CLAIM` | OIDC claim containing user groups | `groups` |
-| `OIDC_ADMIN_GROUPS` | Comma-separated list of admin groups | — |
-| `OIDC_SYNC_ROLES_ON_LOGIN` | Sync roles on every login | `true` |
-
-#### Configuration via UI
-
-Navigate to **Settings > OIDC Groups** to configure:
-
-1. **Role Claim** — The OIDC claim name containing user groups (e.g., `groups`, `roles`, `memberOf`)
-2. **Global Admin Groups** — OIDC groups that grant full admin access
-3. **Group-to-Role Mappings** — Map specific OIDC groups to Console roles
-
-Example mappings:
-- `developers` → `developer`
-- `operations` → `operator`
-- `platform-team` → `admin`
-
-#### How It Works
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  User Login Flow with Group Mapping                         │
-│                                                             │
-│  1. User authenticates via OIDC provider                   │
-│  2. OIDC token contains groups claim:                      │
-│     { "groups": ["developers", "platform-team"] }          │
-│                                                             │
-│  3. Console checks group mappings:                         │
-│     - "developers" → assigns "developer" role              │
-│     - "platform-team" → assigns "admin" role               │
-│                                                             │
-│  4. If sync_roles_on_login is enabled:                     │
-│     - Roles not in current groups are removed              │
-│     - Ensures role assignments stay in sync with IdP       │
-└─────────────────────────────────────────────────────────────┘
-```
-
-#### OIDC Provider Configuration
-
-**Keycloak:**
-- Enable "Full group path" in client mappers
-- Or configure a custom mapper for the `groups` claim
-
-**Zitadel:**
-- Groups are included automatically when configured in actions
-- Or use roles with custom claims
-
-**Auth0:**
-- Configure a post-login Action to add groups to tokens
-- Or use Auth0 Organizations for group management
-
----
-
-## API Tokens
-
-Generate API tokens for programmatic access (CI/CD, scripts, automation).
-
-### Creating a Token
-
-1. Navigate to **Settings > API Tokens**
-2. Click **Create Token**
-3. Configure name, expiration, and permissions
-4. Copy the token (shown only once!)
-
-### Using API Tokens
-
-```bash
-# Example: List tenants
-curl -H "Authorization: Bearer <token>" \
-  http://localhost:8000/api/v1/tenants
-
-# Example: Get topic stats
-curl -H "Authorization: Bearer <token>" \
-  http://localhost:8000/api/v1/topics/public/default/my-topic/stats
-```
-
----
-
-## Configuration Reference
-
-### Backend Environment Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DATABASE_URL` | PostgreSQL connection string | — |
-| `REDIS_URL` | Redis connection string | — |
-| `JWT_SECRET_KEY` | JWT signing key | — |
-| `OIDC_ENABLED` | Enable OIDC authentication | `false` |
-| `OIDC_ISSUER_URL` | OIDC provider URL | — |
-| `OIDC_CLIENT_ID` | OAuth client ID | — |
-| `OIDC_CLIENT_SECRET` | OAuth client secret | — |
-| `OIDC_USE_PKCE` | Use PKCE flow | `true` |
-| `OIDC_ROLE_CLAIM` | OIDC claim containing user groups | `groups` |
-| `OIDC_ADMIN_GROUPS` | Groups that grant global admin (comma-separated) | — |
-| `OIDC_SYNC_ROLES_ON_LOGIN` | Sync roles from groups on login | `true` |
-| `CORS_ORIGINS` | Allowed CORS origins | `http://localhost:5173` |
-| `LOG_LEVEL` | Logging level | `INFO` |
-
-See `backend/.env.example` for the complete list.
-
----
-
-## Tech Stack
-
-### Frontend
-- React 19 with TypeScript
-- Vite for build tooling
-- TanStack Query for data fetching
-- Tailwind CSS for styling
-- Framer Motion for animations
-- Recharts for visualizations
-
-### Backend
-- Python 3.15 with FastAPI
-- SQLAlchemy with async PostgreSQL
-- Redis for caching
-- Celery for background tasks
-
-## Project Structure
-
-```
-pulsarconsole/
-├── src/                    # React frontend
-│   ├── api/               # API client and hooks
-│   ├── components/        # Reusable UI components
-│   ├── pages/             # Page components
-│   ├── context/           # React context providers
-│   └── hooks/             # Custom React hooks
-├── backend/               # Python FastAPI backend
-│   ├── app/
-│   │   ├── api/          # REST API endpoints
-│   │   ├── services/     # Business logic
-│   │   ├── repositories/ # Data access layer
-│   │   ├── models/       # Database models
-│   │   ├── middleware/   # Auth & RBAC middleware
-│   │   └── worker/       # Celery tasks
-│   └── alembic/          # Database migrations
-├── docker-compose.yml     # Development setup
-└── docker-compose.prod.yml # Production setup
-```
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments
-
-- [Apache Pulsar](https://pulsar.apache.org/) — The distributed messaging platform
-- [Lucide Icons](https://lucide.dev/) — Beautiful open source icons
+The project has historically been described as MIT-licensed. The [backend package metadata](backend/pyproject.toml) declares Apache-2.0. The repository currently has no root license file.

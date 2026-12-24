@@ -328,6 +328,25 @@ export default function Sidebar() {
                 )}
             </nav>
 
+            <div className="shrink-0 p-3">
+                <a
+                    href="https://www.indentia.ai"
+                    title={isCollapsed ? "Indentia Pulsar Console" : undefined}
+                    className={cn(
+                        "flex items-center gap-2 rounded-lg px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        isCollapsed && "justify-center"
+                    )}
+                >
+                    <img
+                        src={`${import.meta.env.BASE_URL}indentia-icon.png`}
+                        alt=""
+                        width={265}
+                        height={337}
+                        className="h-auto w-8 shrink-0"
+                    />
+                    <span className={isCollapsed ? "sr-only" : undefined}>Indentia Pulsar Console</span>
+                </a>
+            </div>
         </motion.aside>
     );
 }
