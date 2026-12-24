@@ -2,9 +2,9 @@
 # Pulsar Console - Production Environment
 # =============================================================================
 # Usage:
-#   bws run -- docker compose -f docker-compose.prod.yml up -d
+#   docker compose -f docker-compose.prod.yml up -d
 #
-# Required environment variables (inject with bws run):
+# Required environment variables:
 #   - ENCRYPTION_KEY: Generate with `openssl rand -hex 32`
 #   - JWT_SECRET_KEY: Independent signing key
 #   - SECRET_KEY: Generate with `openssl rand -hex 32`
@@ -30,13 +30,13 @@ services:
       - LOG_LEVEL=INFO
       - LOG_FORMAT=json
       - INDENTIADB_URL=${INDENTIADB_URL:?Set the protected CE URL}
-      - INDENTIADB_TOKEN=${INDENTIADB_TOKEN:?Set INDENTIADB_TOKEN via BWS}
+      - INDENTIADB_TOKEN=${INDENTIADB_TOKEN:?Set INDENTIADB_TOKEN in the environment}
       - INDENTIADB_NAMESPACE=${INDENTIADB_NAMESPACE:-pulsar-console}
       - INDENTIA_TENANT_SLUG=${INDENTIA_TENANT_SLUG:-}
       - IRI_BASE=${IRI_BASE:-https://id.indentia.ai/}
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY:?Set ENCRYPTION_KEY via BWS}
-      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY via BWS}
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY via BWS}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in the environment}
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in the environment}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the environment}
       - OPENAI_BASE_URL
       - OPENAI_MODEL
       - OPENAI_API_KEY

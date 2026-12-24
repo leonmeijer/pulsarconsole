@@ -4,17 +4,17 @@
 
 ### Upgrading from 1.x
 
-**Migrate your Console data before starting v2.2.** Console storage moves from PostgreSQL to IndentiaDB Community Edition. The [offline migration guide](https://github.com/leonmeijer/pulsarconsole/blob/v2.2.0/docs/data-migration.md) covers bundled Compose volumes, central PostgreSQL servers and database archives. Back up your installation, drain queued work, keep your encryption key and verify the import before switching over. Redis queues do not transfer. Pulsar messages stay on the broker.
+**Migrate your Console data before starting v2.2.** Console storage moves from PostgreSQL to IndentiaDB Community Edition. The [offline migration guide](docs/data-migration.md) covers bundled Compose volumes, central PostgreSQL servers and database archives. Back up your installation, drain queued work, keep your encryption key and verify the import before switching over. Redis queues do not transfer. Pulsar messages stay on the broker.
 
 ### What's new
 
-- **AI-assisted schemas and messages.** Describe an event in plain language, refine a proposed JSON Schema and generate a matching test message. You review the result before saving or publishing. [Configure the optional assistant](https://github.com/leonmeijer/pulsarconsole/blob/v2.2.0/README.md#ai-assistant) with an OpenAI-compatible endpoint.
+- **AI-assisted schemas and messages.** Describe an event in plain language, refine a proposed JSON Schema and generate a matching test message. You review the result before saving or publishing. [Configure the optional assistant](README.md#ai-assistant) with an OpenAI-compatible endpoint.
 - **Topic-aware JSON editing.** Share a schema per topic, autocomplete fields and validate the payload before sending. Registered Pulsar schemas take precedence. The message browser also shows payload sizes.
-- **Operational knowledge graph.** Trace a backlog to its topic and broker, or inspect role assignments and resource scopes in the [graph explorer](https://github.com/leonmeijer/pulsarconsole/blob/v2.2.0/README.md#explore-the-operational-knowledge-graph).
-- **Modular workspace.** Run the Console on its own or [embed it in another application](https://github.com/leonmeijer/pulsarconsole/blob/v2.2.0/docs/workspace.md) while keeping tenant, namespace and topic navigation.
+- **Operational knowledge graph.** Trace a backlog to its topic and broker, or inspect role assignments and resource scopes in the [graph explorer](README.md#explore-the-operational-knowledge-graph).
+- **Modular workspace.** Run the Console on its own or [embed it in another application](docs/workspace.md) while keeping tenant, namespace and topic navigation.
 - **Simpler runtime.** The API schedules background jobs and persists them in IndentiaDB. Redis, Celery and a separate worker are no longer required. Run one API process per namespace.
 
-[Quick start](https://github.com/leonmeijer/pulsarconsole/blob/v2.2.0/README.md#quick-start) · [Screenshot tour](https://github.com/leonmeijer/pulsarconsole/blob/v2.2.0/README.md#screenshots) · [Upgrade from v2.0 or v2.1](https://github.com/leonmeijer/pulsarconsole/blob/v2.2.0/README.md#upgrading-an-existing-installation)
+[Quick start](README.md#quick-start) · [Screenshot tour](README.md#screenshots) · [Upgrade from v2.0 or v2.1](README.md#upgrading-an-existing-installation)
 
 ## [1.8.0](https://github.com/leonmeijer/pulsarconsole/compare/v1.7.0...v1.8.0) (2026-12-23)
 

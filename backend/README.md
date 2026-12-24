@@ -4,14 +4,14 @@ Modern FastAPI backend for Apache Pulsar Console.
 
 ## Quick Start
 
-Use Python 3.15, uv and the BWS CLI. See the [root guide](../README.md#quick-start) for the v2 data migration and container configuration.
+Use Python 3.15 and uv. Supply secrets through the API process environment. See the [root guide](../README.md#quick-start) for the v2 data migration and container configuration.
 
 Run from the repository root. Start a single API process. It also runs the scheduler. The [CE storage guide](../docs/indentiadb.md) describes the local endpoint on port 7001, production configuration and graph layout.
 
 ```bash
-bws run -- make docker-up
+make docker-up
 make dev-install
-bws run -- make run
+make run
 ```
 
 ### API Documentation
@@ -118,7 +118,7 @@ backend/
 
 ## Testing and quality
 
-Start a disposable CE service and set `TEST_INDENTIADB_URL` to its base URL (default in Make is `http://127.0.0.1:7001`). From the repository root, use `bws run -- make test` or `bws run -- make test-cov`. Run `make lint` for Ruff and strict mypy checks. To install only runtime dependencies from `backend/uv.lock`, run `make install`.
+Start a disposable CE service and set `TEST_INDENTIADB_URL` to its base URL (default in Make is `http://127.0.0.1:7001`). From the repository root, use `make test` or `make test-cov`. Run `make lint` for Ruff and strict mypy checks. To install only runtime dependencies from `backend/uv.lock`, run `make install`.
 
 ## License
 

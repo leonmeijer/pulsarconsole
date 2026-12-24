@@ -19,8 +19,8 @@ The UI polls `GET /api/v1/knowledge-graph?view=topology` or `view=access` every 
 Rebuild and check the artifacts from the backend directory with the development dependencies installed.
 
 ```bash
-bws run -- uv run --locked --extra dev python -m app.ontology.compiler
-bws run -- uv run --locked --extra dev pytest tests/unit/test_ontology.py
+uv run --locked --extra dev python -m app.ontology.compiler
+uv run --locked --extra dev pytest tests/unit/test_ontology.py
 ```
 
 Run integration tests only with a disposable CE endpoint in `TEST_INDENTIADB_URL`. Each test uses a fresh slug. Use a fresh CE instance for a changed release. Changing a published artifact in place under the same version is unsupported. Breaking changes require a new major version, a migration plan, a dual-read period and steward review.
@@ -80,12 +80,12 @@ SELECT ?user ?role ?action ?level WHERE {
 
 ## Upgrade from v2.0 or v2.1
 
-1. Stop all writers. Drain v2.0 as described in the [storage guide](indentiadb.md). Shut CE down cleanly, back up the entire volume and verify a restore to an isolated instance. Start only CE again. Preserve the existing namespace and BWS keys.
+1. Stop all writers. Drain v2.0 as described in the [storage guide](indentiadb.md). Shut CE down cleanly, back up the entire volume and verify a restore to an isolated instance. Start only CE again. Preserve the existing namespace, encryption key and signing keys.
 2. Start a single 2.2 API for normal use, or perform the offline conversion below before starting it. Startup loads the release and rebuilds the access projection. Existing JSON snapshots remain readable when a series has no typed batch. New polls write typed batches. History conversion is opt-in.
 3. For conversion, keep every API and worker stopped. With the same settings as the deployment, run the following command from the 2.2 backend directory.
 
 ```bash
-bws run -- uv run --locked python -m app.ontology.migrate
+uv run --locked python -m app.ontology.migrate
 ```
 
 The converter processes the newest remaining legacy batch first. It checks the original count and environment, stages a new graph, reads back every typed value and compares the full models by ID. One conditional SPARQL update publishes that batch and retires its legacy graph. An interrupted migration can be resumed. Unpublished staging graphs are invisible to catalog readers. A legacy batch for a deleted environment requires operator review. Historical rows cannot reconstruct absent broker, schema or client information.

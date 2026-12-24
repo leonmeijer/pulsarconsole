@@ -10,7 +10,7 @@ fail() { echo "Migration aborted: $*" >&2; exit 1; }
 case $1 in
     --dev) appendonly=no; export POSTGRES_PASSWORD=pulsar ;;
     --prod) [[ -n ${POSTGRES_PASSWORD:-} && $POSTGRES_PASSWORD != bws://* ]] ||
-        fail "supply POSTGRES_PASSWORD via bws run"
+        fail "supply POSTGRES_PASSWORD through the process environment"
         appendonly=yes ;;
     *) fail "choose --dev or --prod" ;;
 esac

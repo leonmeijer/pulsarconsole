@@ -25,11 +25,8 @@ def produce_messages():
 
     Example usage:
         export PULSAR_SERVICE_URL="pulsar://localhost:6650"
-        export PULSAR_AUTH_TOKEN="your-jwt-token-here"
-        python test_producer.py
-
-    Or with bws (Bitwarden Secrets Manager):
-        bws run -- python test_producer.py
+        # Supply PULSAR_AUTH_TOKEN through the process environment.
+        python scripts/test_producer.py
     """
 
     # Connection settings from environment variables

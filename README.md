@@ -139,12 +139,12 @@ OPENAI_BASE_URL=http://llm:8000/v1
 OPENAI_MODEL=your-model
 ```
 
-If the endpoint requires authentication, inject `OPENAI_API_KEY` through Bitwarden Secrets Manager. Keep only a `bws://<SECRET_ID>` reference in local configuration. For a private certificate authority, mount a trusted PEM bundle read-only and set `OPENAI_CA_BUNDLE` to its path inside the container.
+If the endpoint requires authentication, supply `OPENAI_API_KEY` to the API process through your secret manager. Keep the key out of frontend settings and configuration files. For a private certificate authority, mount a trusted PEM bundle read-only and set `OPENAI_CA_BUNDLE` to its path inside the container.
 
 Recreate the API in the Docker development stack and reopen the topic.
 
 ```bash
-bws run -- docker compose --profile full up -d --force-recreate api
+docker compose --profile full up -d --force-recreate api
 ```
 
 ### Security & Access Control
@@ -274,7 +274,7 @@ Switch to **Access** and select `developer` to follow each explicit grant to its
 
 ### Prerequisites
 
-Use Node.js 26 LTS, Python 3.15, uv, Docker Compose v2.24 or newer and the Bitwarden Secrets Manager CLI. The development stack includes IndentiaDB Community Edition. One API process handles scheduled work and notifications. The optional `standalone` profile runs Pulsar 5.0.2.
+Use Node.js 26 LTS, Python 3.15, uv and Docker Compose v2.24 or newer. The development stack includes IndentiaDB Community Edition. One API process handles scheduled work and notifications. The optional `standalone` profile runs Pulsar 5.0.2.
 
 ### Upgrading an existing installation
 
@@ -288,21 +288,21 @@ The frontend now listens on container port 8080. The Compose URL stays at http:/
 
 ### Local development
 
-Clone the repository and run the following from the project root. Keep secrets in BWS. Local .env files may contain references such as `JWT_SECRET_KEY=bws://<SECRET_ID>`. Use matching environment variable names for BWS injection. Keep the existing encryption key when upgrading.
+Clone the repository and run the following from the project root. Supply secrets as environment variables at startup. Keep secret values out of `.env` files and version control. When upgrading, reuse the existing encryption key.
 
 ```bash
 npm ci
 make dev-install
-bws run -- make docker-up
-bws run -- make run
+make docker-up
+make run
 ```
 
-The backend defaults to the local CE endpoint at http://127.0.0.1:7001. The first start initializes the graph automatically. See [CE storage and recovery](docs/indentiadb.md). In a second terminal run `npm run dev` and open http://localhost:5173. To use an external broker, start only `bws run -- docker compose up -d indentiadb` and configure `PULSAR_ADMIN_URL`.
+The backend defaults to the local CE endpoint at http://127.0.0.1:7001. The first start initializes the graph automatically. See [CE storage and recovery](docs/indentiadb.md). In a second terminal run `npm run dev` and open http://localhost:5173. To use an external broker, start only `docker compose up -d indentiadb` and configure `PULSAR_ADMIN_URL`.
 
 ### Full stack in Docker
 
 ```bash
-bws run -- docker compose --profile standalone --profile full up -d --build
+docker compose --profile standalone --profile full up -d --build
 ```
 
 Open the [dashboard](http://localhost:3000/dashboard) or [knowledge graph](http://localhost:3000/knowledge-graph). The API is on http://localhost:8001. Check [readiness](http://localhost:8001/ready) for database, scheduler and Pulsar health. For an external broker omit `--profile standalone` and point `PULSAR_ADMIN_URL` at a host reachable from the containers. Auto-provisioning only runs for an empty environment list. To add a connection later, open **Environment → Add Environment**, enter the admin URL and credentials, then use **Test** and **Create**.
@@ -313,17 +313,17 @@ Open the [dashboard](http://localhost:3000/dashboard) or [knowledge graph](http:
 npm run lint
 npm run test:run
 npm run build
-bws run -- make test
+make test
 ```
 
 The build runs the native TypeScript 7 compiler through the `typescript-compiler` npm alias. The `typescript` package stays on 6.0.3 for the JavaScript API required by typescript-eslint. Use `npm run typecheck` to run the build compiler directly. Commit both lockfiles when changing dependencies. Docker and CI install from these lockfiles.
 
 ### Production Compose
 
-Set `VERSION` to a published v2 tag and `INDENTIADB_URL` to a dedicated CE service behind an authenticated HTTPS gateway. Configure BWS entries for `INDENTIADB_TOKEN`, `SECRET_KEY`, `JWT_SECRET_KEY` and `ENCRYPTION_KEY`. Supply the broker URL and configure OIDC before exposing the service. Without OIDC, the console runs with development administrator access. Use an existing TLS reverse proxy for public traffic.
+Set `VERSION` to a published v2 tag and `INDENTIADB_URL` to a dedicated CE service behind an authenticated HTTPS gateway. Use your secret manager to supply `INDENTIADB_TOKEN`, `SECRET_KEY`, `JWT_SECRET_KEY` and `ENCRYPTION_KEY`. Supply the broker URL and configure OIDC before exposing the service. Without OIDC, the console runs with development administrator access. Use an existing TLS reverse proxy for public traffic.
 
 ```bash
-bws run -- docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d
 ```
 
 ---
@@ -430,7 +430,7 @@ For environments where PKCE is not supported, you can use the traditional client
 OIDC_ENABLED=true
 OIDC_ISSUER_URL=https://auth.example.com
 OIDC_CLIENT_ID=pulsar-console
-OIDC_CLIENT_SECRET=bws://<SECRET_ID>
+# Supply OIDC_CLIENT_SECRET through the API process environment.
 OIDC_USE_PKCE=false
 ```
 
@@ -677,7 +677,7 @@ curl -H "Authorization: Bearer <token>" \
 | `INDENTIADB_NAMESPACE` | Private storage namespace | `pulsar-console` |
 | `INDENTIA_TENANT_SLUG` | Registered installation slug for domain graphs | Uses the namespace if valid |
 | `IRI_BASE` | Instance IRI base, including any realm and trailing slash | `https://id.indentia.ai/` |
-| `INDENTIADB_TOKEN` | Bearer token from BWS for the protected endpoint | — |
+| `INDENTIADB_TOKEN` | Bearer token for the protected endpoint | — |
 | `INDENTIADB_TIMEOUT` | HTTP timeout in seconds | `30` |
 | `STATS_COLLECTION_INTERVAL` | Topic and subscription collection interval in seconds | `30` |
 | `BROKER_STATS_INTERVAL` | Broker collection interval in seconds | `60` |
@@ -685,7 +685,7 @@ curl -H "Authorization: Bearer <token>" \
 | `WORKERS` | Single API process including the scheduler | `1` |
 | `OPENAI_BASE_URL` | Base URL including the API prefix for the [AI assistant](#ai-assistant) | — |
 | `OPENAI_MODEL` | Model ID for schema and message drafts | — |
-| `OPENAI_API_KEY` | Optional bearer token injected by BWS | — |
+| `OPENAI_API_KEY` | Optional bearer token for the model endpoint | — |
 | `OPENAI_CA_BUNDLE` | Optional path to a trusted PEM bundle in the API container | System trust store |
 | `JWT_SECRET_KEY` | JWT signing key | — |
 | `OIDC_ENABLED` | Enable OIDC authentication | `false` |
