@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 fail() { echo "$*" >&2; exit 1; }
 usage() {
-    echo 'Usage: migration/console-migrate analyze|import|serve (--compose PROJECT | --volume NAME | --external | --dump ARCHIVE) --namespace NEW [--confirm-offline]'
+    echo 'Usage: migration/console-migrate analyze|import|serve (--compose PROJECT | --volume NAME | --external | --dump ARCHIVE) --namespace NEW [--backoffice] [--confirm-offline]'
     echo 'External uses PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD and PGSSL*. See docs/data-migration.md.'
 }
 mode=${1:-}
@@ -14,6 +14,7 @@ case "$mode" in
     *) usage >&2; exit 2 ;;
 esac
 kind="" value="" namespace="" confirmed=no
+profile=stock
 while (( $# )); do
     case "$1" in
         --compose|--volume|--external|--dump)
@@ -22,6 +23,7 @@ while (( $# )); do
             if [[ $kind != external ]]; then value=${2:?missing source}; shift; fi ;;
         --namespace) namespace=${2:?missing namespace}; shift ;;
         --confirm-offline) confirmed=yes ;;
+        --backoffice) profile=backoffice ;;
         *) usage >&2; exit 2 ;;
     esac
     shift
@@ -54,7 +56,7 @@ wait_pg() {
     fail 'Temporary PostgreSQL did not start.'
 }
 echo 'Preparing a private v1 snapshot…' >&2
-tables=$(docker run --rm --network none "$image" tables)
+tables=$(docker run --rm --network none "$image" tables --profile "$profile")
 dump_args=(-Fc --data-only --no-owner --no-acl --no-password --lock-wait-timeout=15s -t public.alembic_version)
 while read -r table; do dump_args+=(-t "public.$table"); done <<<"$tables"
 case "$kind" in
@@ -134,14 +136,25 @@ docker exec -i -u postgres "$temp_pg" sh -ec 'umask 077; cat >/tmp/source.dump' 
 docker exec -u postgres "$temp_pg" pg_restore -l /tmp/source.dump >"$tmp/list"
 sql -c 'CREATE TABLE public.alembic_version (version_num varchar(32) PRIMARY KEY)'
 restore -t alembic_version
-revision=$(sql -c 'SELECT version_num FROM public.alembic_version')
-case "$revision" in
+revision=$(sql -c "SELECT string_agg(version_num, '+' ORDER BY version_num) FROM public.alembic_version")
+base_revision=$revision
+case "$base_revision" in
+    008_notification_channels+20260301_000000)
+        [[ $profile == backoffice ]] || fail 'Backoffice archive requires --backoffice.'
+        base_revision=008_notification_channels ;;
     001|002|003|bec3b9a65fc5|004|005|006_user_theme_preferences|007_oidc_group_mappings|008_notification_channels) ;;
     *) fail 'Unknown, missing or ambiguous v1 Alembic revision.' ;;
 esac
+if [[ $profile == backoffice && $revision != 008_notification_channels+20260301_000000 ]]; then
+    fail 'Expected both supported Backoffice revisions.'
+fi
 sql -c 'DROP TABLE public.alembic_version'
 echo "Rebuilding revision $revision in isolated PostgreSQL…" >&2
-upgrade "$revision"
+upgrade "$base_revision"
+if [[ $profile == backoffice ]]; then
+    sql <"$(dirname "$0")/backoffice-okd-schema.sql"
+    sql -c "INSERT INTO public.alembic_version VALUES ('20260301_000000')"
+fi
 expected=$(sql -c "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> 'alembic_version'")
 restore_args=()
 while read -r table; do
@@ -154,8 +167,8 @@ while read -r table; do
     restore_args+=(-t "$table")
 done <<<"$expected"
 restore --disable-triggers "${restore_args[@]}"
-if [[ $revision != 008_notification_channels ]]; then upgrade head; fi
-docker run --rm --network none "$image" sql | sql >"$tmp/snapshot"
+if [[ $base_revision != 008_notification_channels ]]; then upgrade head; fi
+docker run --rm --network none "$image" sql --profile "$profile" | sql >"$tmp/snapshot"
 docker rm -fv "$temp_pg" >/dev/null
 temp_pg=
 rm -f "$tmp/source.dump"

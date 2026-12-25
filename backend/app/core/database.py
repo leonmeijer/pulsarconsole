@@ -28,12 +28,14 @@ from app.models import (
     User,
     UserRole,
 )
+from app.models.okd_environment import OKDEnvironment
 from app.worker.queue import Job
 
 T = TypeVar("T", bound=BaseModel)
 type Snapshot = dict[tuple[type[BaseModel], UUID], dict[str, Any]]
 CONTROL: tuple[type[BaseModel], ...] = (
     Environment,
+    OKDEnvironment,
     User,
     Role,
     Permission,
@@ -59,6 +61,7 @@ REFERENCES: dict[str, type[BaseModel]] = {
 }
 UNIQUE: dict[type[BaseModel], list[tuple[str, ...]]] = {
     Environment: [("name",)],
+    OKDEnvironment: [("name",)],
     User: [("email",), ("issuer", "subject")],
     Role: [("environment_id", "name")],
     Permission: [("action", "resource_level")],

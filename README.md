@@ -322,6 +322,8 @@ The build runs the native TypeScript 7 compiler through the `typescript-compiler
 
 Set `VERSION` to a published v2 tag and `INDENTIADB_URL` to a dedicated CE service behind an authenticated HTTPS gateway. Use your secret manager to supply `INDENTIADB_TOKEN`, `SECRET_KEY`, `JWT_SECRET_KEY` and `ENCRYPTION_KEY`. Supply the broker URL and configure OIDC before exposing the service. Without OIDC, the console runs with development administrator access. Use an existing TLS reverse proxy for public traffic.
 
+To serve the console under `/pulsar`, build the frontend with `VITE_PULSAR_BASE_PATH=/pulsar/` and forward `/pulsar` and its descendants to the frontend service with the path intact. Include WebSocket upgrades for `/pulsar/api/v1/ws`. Register the exact HTTPS callback at `/pulsar/login` with the tenant's OIDC provider. Set `APP_ENV=production`, enable OIDC, and set `OIDC_ADMIN_GROUPS` to the groups approved to manage the tenant's broker. The first login only bootstraps a global admin in development.
+
 ```bash
 docker compose -f docker-compose.prod.yml up -d
 ```

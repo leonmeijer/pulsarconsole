@@ -1,3 +1,4 @@
+import { appPath } from "@/deployment";
 import { Globe, Menu, PanelLeft, UserPlus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEnvironments, useActivateEnvironment, usePendingUsersCount } from "@/api/hooks";
@@ -49,7 +50,7 @@ export default function Header({ compact, toggle, openDrawer }: { compact: boole
         <header className="pc-head">
             <button className="pc-icon pc-mobile" aria-label="Open navigation" onClick={openDrawer}><Menu /></button>
             <Link to="/dashboard" className="pc-brand" aria-label="Pulsar Console">
-                <img src="/favicon.svg" width="28" height="28" alt="" />
+                <img src={appPath("/favicon.svg")} width="28" height="28" alt="" />
                 <span>Pulsar Console</span>
             </Link>
             <button className="pc-icon pc-fold" aria-label="Toggle navigation" aria-expanded={!compact} onClick={toggle}>

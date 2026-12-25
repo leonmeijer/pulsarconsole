@@ -12,6 +12,7 @@ from app.api.v1 import (
     namespaces,
     notification_channels,
     notifications,
+    okd_environments,
     pulsar_auth,
     rbac,
     search,
@@ -22,6 +23,7 @@ from app.api.v1 import (
     workspace,
     ws,
 )
+from app.config import settings
 
 router = APIRouter()
 
@@ -44,3 +46,5 @@ router.include_router(notification_channels.router)
 router.include_router(pulsar_auth.router)
 router.include_router(search.router)
 router.include_router(workspace.router)
+if settings.gitlab_url:
+    router.include_router(okd_environments.router)

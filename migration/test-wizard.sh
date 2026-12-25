@@ -74,6 +74,26 @@ fi
 schema head
 sql <migration/fixtures/channels.sql
 sql <<<"UPDATE notification_channels SET config_encrypted='$cipher'; UPDATE notification_deliveries SET status='sent'"
+if [[ ${1:-all} == all ]]; then
+    sql <migration/backoffice-okd-schema.sql
+    sql <<'SQL'
+INSERT INTO public.alembic_version VALUES ('20260301_000000');
+INSERT INTO public.okd_environments
+    (id, name, env_type, status, pipeline_id, created_by_id, created_at, updated_at)
+SELECT '00000000-0000-0000-0000-000000000022', 'example-preview', 'dev_test', 'ready', 42, id, now(), now()
+FROM public.users;
+SQL
+    docker exec -u postgres "$db" pg_dump -Fc -U pulsar -d pulsar_console >"$temp/backoffice.dump"
+    if migration/console-migrate analyze --dump "$temp/backoffice.dump" --namespace "$project-rejected"; then
+        echo 'A stock import accepted a Backoffice archive.' >&2
+        exit 1
+    fi
+    migration/console-migrate import --backoffice --dump "$temp/backoffice.dump" \
+        --namespace "$project-backoffice" --confirm-offline >"$temp/report"
+    jq -e '.status=="verified" and .counts==.verifiedCounts and .counts.okd_environments==1' "$temp/report"
+    [[ $(sql -c "SELECT env_type FROM okd_environments WHERE pipeline_id=42") == dev_test ]]
+    sql -c "DELETE FROM public.alembic_version WHERE version_num='20260301_000000'; DROP TABLE public.okd_environments"
+fi
 docker stop "$db" >/dev/null
 docker rm -v "$db" >/dev/null
 db=""

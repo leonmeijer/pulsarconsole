@@ -1,3 +1,4 @@
+import { apiBaseUrl } from "@/deployment";
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 
 // Storage keys for auth tokens
@@ -9,7 +10,7 @@ const STORAGE_KEYS = {
 
 // Base API URL - uses the new API v1 by default
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL || "",
+    baseURL: apiBaseUrl,
     headers: {
         "Content-Type": "application/json",
     },
@@ -96,7 +97,7 @@ api.interceptors.response.use(
 
             try {
                 const response = await axios.post(
-                    `${import.meta.env.VITE_API_BASE_URL || ""}/api/v1/auth/refresh`,
+                    `${apiBaseUrl}/api/v1/auth/refresh`,
                     { refresh_token: refreshToken },
                     { headers: { "Content-Type": "application/json" } }
                 );

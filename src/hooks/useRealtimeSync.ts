@@ -1,3 +1,4 @@
+import { webSocketUrl } from '@/deployment';
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getStoredAccessToken, useAuth } from '@/context/AuthContext';
@@ -21,12 +22,7 @@ export function useRealtimeSync() {
             const token = getStoredAccessToken();
             if (!token) return;
 
-            // Use wss:// if on https, otherwise ws://
-            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const host = window.location.host;
-            const wsUrl = `${protocol}//${host}/api/v1/ws?token=${encodeURIComponent(token)}`;
-
-            const socket = new WebSocket(wsUrl);
+            const socket = new WebSocket(webSocketUrl(token));
             activeSocket = socket;
 
             socket.onmessage = (event) => {

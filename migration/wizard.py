@@ -21,7 +21,15 @@ from app.ontology.vocabulary import validate_instances
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
-from import_v1 import KEYS, TABLES, check_empty, export_sql, migrate, read_snapshot
+from import_v1 import (
+    BACKOFFICE_SCHEMA,
+    KEYS,
+    check_empty,
+    export_sql,
+    migrate,
+    read_snapshot,
+    table_models,
+)
 
 load_dotenv()
 SNAPSHOT = Path("/input/snapshot")
@@ -50,7 +58,9 @@ class Upgrade:
             "created": datetime.now(UTC).isoformat(),
             "status": "ready",
             "bytes": SNAPSHOT.stat().st_size,
-            "counts": dict.fromkeys(TABLES, 0),
+            "counts": dict.fromkeys(
+                table_models(backoffice=revision.endswith("+" + BACKOFFICE_SCHEMA)), 0
+            ),
             "encryptedFields": 0,
             "pendingDeliveries": 0,
             "checks": [],
@@ -127,7 +137,9 @@ class Upgrade:
             async with GraphSession() as session:
                 if any(
                     len(session.all(model)) != counts[name]
-                    for name, model in TABLES.items()
+                    for name, model in table_models(
+                        backoffice="okd_environments" in counts
+                    ).items()
                     if model not in KEYS and model is not AuditEvent
                 ):
                     raise StoreError("Unexpected control counts")
@@ -219,12 +231,13 @@ def main():
     parser.add_argument("--revision")
     parser.add_argument("--namespace")
     parser.add_argument("--confirm-offline", action="store_true")
+    parser.add_argument("--profile", choices=["stock", "backoffice"], default="stock")
     args = parser.parse_args()
     if args.mode == "tables":
-        print(*TABLES, sep="\n")
+        print(*table_models(backoffice=args.profile == "backoffice"), sep="\n")
         return 0
     if args.mode == "sql":
-        print(export_sql())
+        print(export_sql(backoffice=args.profile == "backoffice"))
         return 0
     if not (args.namespace and args.source and args.revision):
         parser.error("Use migration/console-migrate to stage the source.")

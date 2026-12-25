@@ -50,6 +50,10 @@ services:
       - OIDC_CLIENT_SECRET
       - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
       - OIDC_USE_PKCE=${OIDC_USE_PKCE:-true}
+      - OIDC_ROLE_CLAIM=${OIDC_ROLE_CLAIM:-groups}
+      - OIDC_ZITADEL_ORG_ID
+      - OIDC_ADMIN_GROUPS
+      - OIDC_SCOPES
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/ready"]
       interval: 30s

@@ -1,3 +1,4 @@
+import { appPath } from "@/deployment";
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -66,7 +67,7 @@ export default function LoginPage() {
     setError(null);
 
     try {
-      const redirectUri = `${window.location.origin}/login`;
+      const redirectUri = `${window.location.origin}${appPath("/login")}`;
       const authUrl = await login(provider, redirectUri);
       window.location.assign(authUrl);
     } catch (err) {
@@ -100,7 +101,7 @@ export default function LoginPage() {
         <div className="glass rounded-2xl p-8 border border-white/10">
           {/* Header */}
           <div className="text-center mb-8">
-            <img src="/favicon.svg" alt="" width="42" height="42" className="mx-auto mb-4" />
+            <img src={appPath("/favicon.svg")} alt="" width="42" height="42" className="mx-auto mb-4" />
             <h1 className="text-2xl font-semibold tracking-tight mb-2">Pulsar Console</h1>
             <p className="text-sm text-muted-foreground">Sign in to your workspace</p>
           </div>

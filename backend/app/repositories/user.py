@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
+from app.config import settings
 from app.core.database import GraphSession
 from app.models.user import User
 from app.repositories.base import BaseRepository
@@ -66,14 +67,13 @@ class UserRepository(BaseRepository[User]):
         """
         Find or create a user from OIDC claims.
 
-        The first user to sign in is automatically assigned the superuser role
-        for all environments. Subsequent users start with no roles and need
-        to be assigned by an admin.
+        Development can bootstrap the first admin. Deployed environments
+        grant access through configured OIDC groups and roles.
 
         Returns:
-            Tuple of (user, created, is_first_user) where:
+            Tuple of (user, created, bootstrap_admin) where:
             - created is True if a new user was created
-            - is_first_user is True if this was the first user in the system
+            - bootstrap_admin is True if development bootstrapped this user
         """
         user = await self.get_by_subject_and_issuer(subject, issuer)
         if user:
@@ -90,7 +90,7 @@ class UserRepository(BaseRepository[User]):
         # Check if this is the first user in the system (excluding dev SYSTEM user)
         # We check for any user that is not the system user
         real_user_count = sum(u.email != "system@localhost" for u in self.find())
-        is_first_user = real_user_count == 0
+        bootstrap_admin = settings.is_development and real_user_count == 0
 
         # Create new user - first user becomes global admin
         user = await self.create(
@@ -100,6 +100,6 @@ class UserRepository(BaseRepository[User]):
             display_name=display_name,
             avatar_url=avatar_url,
             last_login_at=datetime.now(UTC),
-            is_global_admin=is_first_user,
+            is_global_admin=bootstrap_admin,
         )
-        return user, True, is_first_user
+        return user, True, bootstrap_admin

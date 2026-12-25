@@ -1,3 +1,4 @@
+import { appPath } from "@/deployment";
 import { useContext } from 'react';
 import { Embedded } from '@/workspace/guest';
 import { Navigate, useLocation } from 'react-router-dom';
@@ -34,7 +35,7 @@ export default function ProtectedRoute({ children, requireAuth = true }: Protect
       return <section className="p-6 space-y-4">
         <h1 className="text-xl font-semibold">Sign in to Pulsar Console</h1>
         <p>Use a separate tab to sign in, then retry this screen.</p>
-        <a className="text-primary underline" href="/login" target="_blank" rel="noopener noreferrer">Open sign-in</a>
+        <a className="text-primary underline" href={appPath("/login")} target="_blank" rel="noopener noreferrer">Open sign-in</a>
         <button className="ml-4 rounded-lg border px-3 py-1" onClick={() => window.location.reload()}>Retry</button>
       </section>;
     }

@@ -36,6 +36,7 @@ from app.models import (
     User,
     UserRole,
 )
+from app.models.okd_environment import OKDEnvironment
 from app.repositories.audit import AuditRepository, event_triples
 from app.repositories.stats import Measurements
 
@@ -66,14 +67,28 @@ KEYS = {
 }
 
 
-def export_sql():
+FINAL_SCHEMA = "008_notification_channels"
+BACKOFFICE_SCHEMA = "20260301_000000"
+
+
+def table_models(*, backoffice=False):
+    return TABLES | {"okd_environments": OKDEnvironment} if backoffice else TABLES
+
+
+def export_sql(*, backoffice=False):
     # Fixed SQL only. Never pass a password or application data on the command line.
     sql = [
         "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY",
-        "SELECT version_num FROM public.alembic_version",
+        "SELECT string_agg(version_num, '+' ORDER BY version_num) FROM public.alembic_version",
     ]
-    for table, model in TABLES.items():
-        if model in KEYS:
+    models = table_models(backoffice=backoffice)
+    for table, model in models.items():
+        if model is OKDEnvironment:
+            # The v1 SQLAlchemy enum stores the Python member name.
+            sql.append("""SELECT json_build_array('okd_environments',false,to_jsonb(t) ||
+                jsonb_build_object('env_type', replace(t.env_type::text,'_','-')))
+                FROM public.okd_environments t ORDER BY t.id""")
+        elif model in KEYS:
             ts = "computed_at" if model is Aggregation else "collected_at"
             sql.append(f"""SELECT json_build_array('{table}',latest,record) FROM (
                 SELECT t AS record, environment_id,{ts},row_number() OVER (
@@ -85,16 +100,18 @@ def export_sql():
                 f"SELECT json_build_array('{table}',false,t) FROM public.{table} t ORDER BY id"
             )
     totals = ",".join(
-        f"'{name}',(SELECT count(*) FROM public.{name})" for name in TABLES
+        f"'{name}',(SELECT count(*) FROM public.{name})" for name in models
     )
     sql.extend([f"SELECT json_build_object({totals})", "COMMIT"])
     return ";".join(sql)
 
 
 def read_snapshot(stream):
-    if stream.readline().strip() != "008_notification_channels":
+    revision = stream.readline().strip()
+    if revision not in (FINAL_SCHEMA, f"{FINAL_SCHEMA}+{BACKOFFICE_SCHEMA}"):
         raise ValueError("Source must be upgraded to the final v1 schema")
-    counts = dict.fromkeys(TABLES, 0)
+    models = table_models(backoffice=revision != FINAL_SCHEMA)
+    counts = dict.fromkeys(models, 0)
     for line in stream:
         item = json.loads(line)
         if isinstance(item, dict):
@@ -103,7 +120,7 @@ def read_snapshot(stream):
             return
         table, current, record = item
         counts[table] += 1
-        yield table, current, TABLES[table].model_validate(record)
+        yield table, current, models[table].model_validate(record)
     raise ValueError("Missing end of snapshot")
 
 
@@ -150,6 +167,9 @@ async def check_empty(session):
 
 async def migrate(source, *, import_id=None, expected_counts=None):
     counts = Counter()
+    models = table_models(
+        backoffice=expected_counts is not None and "okd_environments" in expected_counts
+    )
     audit_digest = sha256()
     identifier = str(import_id or uuid4())
     async with GraphSession() as session:
@@ -164,7 +184,7 @@ async def migrate(source, *, import_id=None, expected_counts=None):
         for (table, current, env), group in groupby(
             source, key=lambda x: (x[0], x[1], getattr(x[2], "environment_id", None))
         ):
-            model = TABLES[table]
+            model = models[table]
             records = (row for _, _, row in group)
             if model in KEYS:
                 batches = [list(records)] if current else batched(records, 500)
@@ -217,7 +237,7 @@ async def migrate(source, *, import_id=None, expected_counts=None):
             WHERE {{ GRAPH {marker} {{ {marker} <urn:pc:status> "loading" }} }}""")
         if not changed:
             raise RuntimeError("Import verification marker was not published")
-    return {name: counts[name] for name in TABLES}
+    return {name: counts[name] for name in models}
 
 
 if __name__ == "__main__":

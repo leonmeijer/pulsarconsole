@@ -1,3 +1,4 @@
+import { appPath } from "@/deployment";
 import { Shield, LogOut, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
@@ -10,7 +11,7 @@ export default function PendingAccess({ onRetry }: PendingAccessProps) {
 
   const handleLogout = async () => {
     await logout();
-    window.location.href = '/login';
+    window.location.href = appPath("/login");
   };
 
   return (

@@ -305,6 +305,8 @@ class AuthService:
 
         # Extract groups from userinfo using the configured role claim
         groups = self._extract_groups(userinfo, oidc_config.role_claim)
+        if settings.oidc_zitadel_org_id and not groups:
+            raise ValueError("No project role assigned in the configured organization")
         logger.debug(
             "Extracted OIDC groups",
             groups=groups,
@@ -320,7 +322,7 @@ class AuthService:
         is_admin_from_groups = self._check_admin_groups(groups, provider)
 
         # Find or create user
-        user, created, is_first_user = await self.user_repo.find_or_create_from_oidc(
+        user, _created, bootstrap_admin = await self.user_repo.find_or_create_from_oidc(
             subject=userinfo["sub"],
             issuer=oidc_config.issuer_url,
             email=userinfo.get("email", ""),
@@ -328,9 +330,7 @@ class AuthService:
             avatar_url=userinfo.get("picture"),
         )
 
-        # If this is the first user, they are automatically a global admin
-        # (handled in UserRepository.find_or_create_from_oidc)
-        if is_first_user:
+        if bootstrap_admin:
             logger.info(
                 "First user created as global admin",
                 user_id=str(user.id),
@@ -351,7 +351,7 @@ class AuthService:
                     email=user.email,
                     groups=groups,
                 )
-            elif not is_admin_from_groups and user.is_global_admin and not is_first_user:
+            elif not is_admin_from_groups and user.is_global_admin:
                 # Only revoke if sync is enabled and user was not first user
                 should_sync = self._should_sync_roles(provider)
                 if should_sync:
@@ -382,9 +382,18 @@ class AuthService:
 
         return user, token_pair, session
 
-    def _extract_groups(self, userinfo: dict[str, Any], role_claim: str) -> list[str]:
+    @staticmethod
+    def _extract_groups(userinfo: dict[str, Any], role_claim: str) -> list[str]:
         """Extract groups from OIDC userinfo using the configured claim."""
         groups = userinfo.get(role_claim, [])
+        if settings.oidc_zitadel_org_id:
+            if not isinstance(groups, dict):
+                return []
+            return [
+                role
+                for role, grants in groups.items()
+                if isinstance(grants, dict) and settings.oidc_zitadel_org_id in grants
+            ]
         if isinstance(groups, str):
             # Handle single group as string
             groups = [groups]

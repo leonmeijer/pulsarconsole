@@ -36,10 +36,11 @@ def tool(request, tmp_path, monkeypatch):
 
 
 def snapshot(tool, rows):
-    counts = dict.fromkeys(tool.TABLES, 0)
+    models = tool.table_models()
+    counts = dict.fromkeys(models, 0)
     lines = ["008_notification_channels"]
     for row in rows:
-        table = next(name for name, model in tool.TABLES.items() if isinstance(row, model))
+        table = next(name for name, model in models.items() if isinstance(row, model))
         lines.append(json.dumps([table, False, row.model_dump(mode="json")]))
         counts[table] += 1
     tool.SNAPSHOT.write_text("\n".join([*lines, json.dumps(counts)]) + "\n")

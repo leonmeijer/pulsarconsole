@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     indentia_tenant_slug: str | None = None
     indentiadb_timeout: float = Field(default=30.0, gt=0)
 
+    # Optional Backoffice preview provisioning.
+    gitlab_url: str | None = None
+    gitlab_token: str | None = Field(default=None, repr=False)
+    gitlab_gitops_project_id: str | None = None
+
     # In-process cache
     # -------------------------------------------------------------------------
     cache_ttl_seconds: int = Field(default=60)
@@ -92,7 +97,7 @@ class Settings(BaseSettings):
     encryption_key: str = Field(default="change-me-in-production")
 
     # -------------------------------------------------------------------------
-    # Authentication (JWT)
+    # JWT authentication settings
     # -------------------------------------------------------------------------
     jwt_secret_key: str = Field(default="change-me-in-production-jwt")
     jwt_algorithm: str = Field(default="HS256")
@@ -117,6 +122,7 @@ class Settings(BaseSettings):
     # OIDC Group Mapping (Global defaults)
     # Claim name in OIDC token containing user groups (e.g., "groups", "roles")
     oidc_role_claim: str = Field(default="groups")
+    oidc_zitadel_org_id: str | None = None
     # Comma-separated list of OIDC groups that grant global admin access
     # e.g., "admins,superusers,pulsar-admins"
     oidc_admin_groups: str | None = Field(default=None)

@@ -3,8 +3,14 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
+const base = process.env.VITE_PULSAR_BASE_PATH === '/pulsar/' ? '/pulsar/' : '/'
+const apiPrefix = base === '/' ? '/api' : base + 'api'
+const websocketPath = apiPrefix + '/v1/ws'
+const upstreamPath = (url: string) => base === '/' ? url : url.slice('/pulsar'.length)
+
 // https://vite.dev/config/
 export default defineConfig({
+  base,
   plugins: [
     react(),
     tailwindcss(),
@@ -29,13 +35,15 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api/v1/ws': {
+      [websocketPath]: {
         target: 'ws://127.0.0.1:8000',
         ws: true,
+        rewrite: upstreamPath,
       },
-      '/api': {
+      [apiPrefix]: {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
+        rewrite: upstreamPath,
       },
     },
   },

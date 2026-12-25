@@ -11,6 +11,7 @@ COPY public ./public
 COPY nginx-frontend.conf ./nginx-frontend.conf
 COPY scripts/workspace-headers.mjs ./scripts/workspace-headers.mjs
 ARG VITE_FABRICA_ORIGIN
+ARG VITE_PULSAR_BASE_PATH
 RUN node scripts/workspace-headers.mjs > default.conf && npm run build
 
 FROM ${NGINX_IMAGE}
