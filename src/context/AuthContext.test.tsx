@@ -195,7 +195,7 @@ describe('AuthContext', () => {
             expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/callback', {
                 code: 'auth-code',
                 state: 'valid-state',
-            });
+            }, { timeout: 65_000 });
             expect(localStorage.getItem('pulsar_console_access_token')).toBe('new-access-token');
             expect(localStorage.getItem('pulsar_console_refresh_token')).toBe('new-refresh-token');
         });

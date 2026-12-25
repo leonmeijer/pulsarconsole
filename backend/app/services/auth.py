@@ -64,7 +64,7 @@ class OIDCConfig:
             async with httpx.AsyncClient() as client:
                 response = await client.get(
                     discovery_url,
-                    timeout=10.0,
+                    timeout=20.0,
                 )
                 response.raise_for_status()
                 self._metadata = response.json()
@@ -249,7 +249,7 @@ class AuthService:
             response = await client.post(
                 token_endpoint,
                 data=data,
-                timeout=10.0,
+                timeout=20.0,
             )
             response.raise_for_status()
             return response.json()
@@ -267,7 +267,7 @@ class AuthService:
             response = await client.get(
                 userinfo_endpoint,
                 headers={"Authorization": f"Bearer {access_token}"},
-                timeout=10.0,
+                timeout=20.0,
             )
             response.raise_for_status()
             return response.json()

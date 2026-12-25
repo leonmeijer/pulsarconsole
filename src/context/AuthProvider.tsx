@@ -171,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await api.post<AuthTokens>('/api/v1/auth/callback', {
       code,
       state,
-    });
+    }, { timeout: 65_000 });
 
     storeTokens(response.data);
     await fetchCurrentUser();
