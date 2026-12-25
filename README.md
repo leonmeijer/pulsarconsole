@@ -3,6 +3,7 @@
 Track a growing backlog, open the affected Apache Pulsar topic and inspect messages without consuming them. Describe an event in plain language to [draft a JSON Schema and a matching test message](#ai-assistant). Run Pulsar Console on its own or [embed it in a workspace](docs/workspace.md).
 
 [![Checks](https://github.com/leonmeijer/pulsarconsole/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/leonmeijer/pulsarconsole/actions/workflows/checks.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Star on GitHub](https://img.shields.io/badge/Star%20on%20GitHub-24292f?logo=github&logoColor=white)](https://github.com/leonmeijer/pulsarconsole)
 ![React](https://img.shields.io/badge/React-19-61dafb.svg)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.1-3178c6.svg)
@@ -753,7 +754,7 @@ If Pulsar Console is useful to you, [give it a star on GitHub](https://github.co
 
 ## License
 
-The project has historically been described as MIT-licensed. The [backend package metadata](backend/pyproject.toml) declares Apache-2.0. The repository currently has no root license file.
+Pulsar Console is licensed under the [Apache License, Version 2.0](LICENSE).
 
 ## Acknowledgments
 
