@@ -61,10 +61,12 @@ class OIDCConfig:
         discovery_url = f"{self.issuer_url}/.well-known/openid-configuration"
 
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(
+                transport=httpx.AsyncHTTPTransport(retries=2),
+                timeout=httpx.Timeout(20.0, connect=5.0),
+            ) as client:
                 response = await client.get(
                     discovery_url,
-                    timeout=20.0,
                 )
                 response.raise_for_status()
                 self._metadata = response.json()
