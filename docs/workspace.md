@@ -105,3 +105,5 @@ Use a section for a menu item or a parameterized route and `detailOnly` for
 a resource detail. Add an icon in [navigation.ts](../src/components/shared/navigation.ts)
 and enforce domain permissions in the page and API. Rebuild the frontend and
 restart the API together so both use the same registry.
+
+See the [Event Catalog](event-catalog.md) for the optional broker contract view.

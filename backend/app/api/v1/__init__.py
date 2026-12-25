@@ -7,6 +7,7 @@ from app.api.v1 import (
     auth,
     brokers,
     environment,
+    event_catalog,
     knowledge_graph,
     messages,
     namespaces,
@@ -33,6 +34,7 @@ router.include_router(auth.router)  # Auth endpoints first
 router.include_router(tokens.router)  # Token management
 router.include_router(rbac.router)  # RBAC endpoints
 router.include_router(environment.router)
+router.include_router(event_catalog.router)
 router.include_router(knowledge_graph.router)
 router.include_router(tenants.router)
 router.include_router(namespaces.router)

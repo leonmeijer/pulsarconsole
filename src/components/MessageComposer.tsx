@@ -51,7 +51,7 @@ export default function MessageComposer({ tenant, namespace, topic, onClose }: P
   const [validated, setValidated] = useState("");
   const [receipt, setReceipt] = useState("");
   const info = schema.data;
-  const structured = info?.console_schema || info?.type === "JSON" || info?.type === "AVRO";
+  const structured = info?.contract_schema || info?.console_schema || info?.type === "JSON" || info?.type === "AVRO";
   const supported = structured || info?.type === "NONE" || info?.type === "STRING";
   const asJson = structured || json;
   const options = {
@@ -176,12 +176,12 @@ export default function MessageComposer({ tenant, namespace, topic, onClose }: P
                   onClick={() => { resetStatus(); schema.refetch(); }}><RefreshCcw /></button>
               </div>
               <div className="pc-compose-row">
-                <strong>{info.console_schema ? "Saved JSON Schema" : info.type === "NONE" ? "No registered schema" : info.type}</strong>
+                <strong>{info.contract_schema ? "Event catalog JSON Schema" : info.console_schema ? "Saved JSON Schema" : info.type === "NONE" ? "No registered schema" : info.type}</strong>
                 {info.version !== null && <span className="pc-badge">Version {info.version}</span>}
               </div>
               {info.definition && <pre>{formatSchema(info.definition)}</pre>}
               {!supported ? <p role="alert">Sending {info.type} messages is unsupported.</p> :
-                info.console_schema ? <p>All messages sent here must match this topic’s saved schema. Edit it under JSON Schema on the topic page.</p> :
+                info.contract_schema ? <p>Messages must match the published event contract.</p> : info.console_schema ? <p>All messages sent here must match this topic’s saved schema. Edit it under JSON Schema on the topic page.</p> :
                 structured ? <p>Enter a JSON object. Pulsar encodes it using this schema.</p> : (
                   <>
                     <p>Use a JSON Schema for this draft. The topic registry stays unchanged.</p>

@@ -19,6 +19,7 @@ from websockets.exceptions import WebSocketException
 
 from app.core.database import GraphSession
 from app.repositories.topic_schema import TopicSchemas
+from app.services.event_catalog import contract_schema
 from app.services.pulsar_admin import PulsarAdminService
 
 MAX_BYTES = 256 * 1024
@@ -55,6 +56,7 @@ class SchemaDraftRequest(SchemaChange):
 
 class TopicSchema(BaseModel):
     console_schema: bool = False
+    contract_schema: bool = False
     type: str
     version: int | None
     definition: str | None
@@ -93,15 +95,19 @@ async def read_schema(pulsar: PulsarAdminService, path: str, db: GraphSession) -
         else:
             response.raise_for_status()
         saved = None
+        managed = None
         if data["type"] in {"NONE", "STRING"}:
             saved = await TopicSchemas(db.store, pulsar.environment_id, path).get()
-        binding = [pulsar.environment_id, pulsar.admin_url, path, data, saved]
+            if saved is None:
+                managed = contract_schema(pulsar.admin_url, path)
+        binding = [pulsar.environment_id, pulsar.admin_url, path, data, saved, managed]
         revision = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()
         return TopicSchema(
             type=data["type"],
             version=data["version"],
-            definition=saved or data["data"] or None,
+            definition=saved or managed or data["data"] or None,
             console_schema=saved is not None,
+            contract_schema=managed is not None,
             revision=revision,
             ai_enabled=ai_enabled(),
         )
@@ -114,7 +120,7 @@ def definition_for(info: TopicSchema, request: DraftOptions) -> str | None:
         raise HTTPException(409, "The environment or schema changed. Reload and validate again.")
     if info.type not in SUPPORTED:
         raise HTTPException(422, f"Publishing {info.type} is unsupported.")
-    if info.console_schema or info.type in {"JSON", "AVRO"}:
+    if info.console_schema or info.contract_schema or info.type in {"JSON", "AVRO"}:
         if request.mode != "json" or request.json_schema or not info.definition:
             raise HTTPException(422, "Use JSON with the topic schema.")
         return info.definition

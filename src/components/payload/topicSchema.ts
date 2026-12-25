@@ -4,6 +4,7 @@ import { applyEdits, format } from "jsonc-parser";
 export interface TopicSchema {
   type: string;
   console_schema?: boolean;
+  contract_schema?: boolean;
   version: number | null;
   definition: string | null;
   revision: string;

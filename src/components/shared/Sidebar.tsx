@@ -18,7 +18,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const { user, authRequired, isAuthenticated } = useAuth();
     const [expanded, setExpanded] = useState(false);
     const admin = user?.is_global_admin || user?.roles?.some(role => role.name === "superuser");
-    const available = workspace.filter(item => item.path !== "/knowledge-graph" || !authRequired || user?.is_global_admin);
+    const available = workspace.filter(item => !["/knowledge-graph", "/event-catalog"].includes(item.path) || !authRequired || user?.is_global_admin);
     const settings = [
         ...(authRequired && isAuthenticated ? account : []),
         ...(authRequired && admin ? identity : []),

@@ -1,0 +1,11 @@
+# Event Catalog
+
+Mount a generated JSON catalog read-only on the API container and set `EVENT_CATALOG_PATH` to its absolute path. Global administrators can open **Event Catalog** to compare declared producers and subscriptions with measurements from the active broker. The catalog is optional. No broker credentials or message bodies belong in it.
+
+The document identifies the environment with `environment` and the broker with `adminUrl`. The latter must match the active admin endpoint. Supply a `version`, a 64-character lowercase hexadecimal `digest` for the pinned contract set, `preview` set to false, a `topics` array and a `schemas` object keyed by schema ID. Each route needs an `id`, a fully qualified persistent `topic`, an `owner`, a list of `producers` and a list of `subscriptions`. Each subscription has a `name`, a `module` and a Boolean `required` flag. Optional fields include a route's `review` note and `schemaId`, and each subscription's `deadLetterTopic`.
+
+For topics without a broker-managed schema or saved Console schema, **Send Message** uses the catalog JSON Schema for completion and validation. Changes to a managed schema belong in the contract source. If an explicitly configured file cannot be read, fix the mount or restore its previous version before publishing.
+
+Set `GITLAB_URL` to an HTTPS GitLab instance and `EVENT_CATALOG_PROJECT` to a group/project path to enable **Propose change in GitLab**. This link opens the editor for `routes.yaml` on main. The signed-in developer reviews the changes and creates a merge request in GitLab.
+
+A waiting subscription had a backlog and no connected consumer at sampling time. A scaled-down worker can produce this state. Missing and stale observations are reported separately. The catalog never clears subscriptions, applies permissions or provisions topics.

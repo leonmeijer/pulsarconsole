@@ -48,7 +48,9 @@ class Settings(BaseSettings):
     indentia_tenant_slug: str | None = None
     indentiadb_timeout: float = Field(default=30.0, gt=0)
 
-    # Optional Backoffice preview provisioning.
+    # Optional event contracts and Backoffice preview provisioning.
+    event_catalog_path: str | None = None
+    event_catalog_project: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)+$")
     gitlab_url: str | None = None
     gitlab_token: str | None = Field(default=None, repr=False)
     gitlab_gitops_project_id: str | None = None

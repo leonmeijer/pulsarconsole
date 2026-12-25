@@ -101,6 +101,8 @@ async def editable_schema(
     info = await read_schema(pulsar, path, db)
     if info.revision != revision:
         raise HTTPException(409, "The environment or schema changed. Reopen the schema editor.")
+    if info.contract_schema:
+        raise HTTPException(409, "The event catalog manages this schema.")
     if info.type not in {"NONE", "STRING"}:
         raise HTTPException(409, "Pulsar manages the schema for this topic.")
     return info

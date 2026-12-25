@@ -42,7 +42,7 @@ export default function TopicSchemaDialog({ tenant, namespace, topic }: Props) {
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const info = schema.data;
-  const editable = info?.type === "NONE" || info?.type === "STRING";
+  const editable = !info?.contract_schema && (info?.type === "NONE" || info?.type === "STRING");
   const saved = info?.console_schema ? info.definition ?? "" : "";
   const value = draft ?? saved;
 
@@ -95,7 +95,7 @@ export default function TopicSchemaDialog({ tenant, namespace, topic }: Props) {
           <Dialog.Description>
             {assistant ? "Generate a JSON Schema from a description, then review and edit it before saving."
               : editable ? "Send message uses this schema for suggestions and validation for everyone in this Console environment. The Pulsar registry stays unchanged."
-              : info ? "Pulsar manages this schema. You can inspect it here." : "Read the schema for this topic."}
+              : info?.contract_schema ? "The event catalog manages this schema." : info ? "Pulsar manages this schema. You can inspect it here." : "Read the schema for this topic."}
           </Dialog.Description>
           {schema.isFetching ? <p role="status">Reading topic schema…</p> :
             schema.isError ? <div role="alert" className="pc-notice pc-error">
