@@ -106,3 +106,12 @@ async def test_catalog_schema_only_fills_unbound_topics(monkeypatch):
         local = await read_schema(pulsar, PATH, db)
         assert local.console_schema and not local.contract_schema
         assert local.revision != info.revision
+
+
+def test_unconfirmed_routes_never_provide_schemas(catalog):
+    document = json.loads(catalog.read_text())
+    document["topics"][0]["registration"] = "observed"
+    catalog.write_text(json.dumps(document))
+    with pytest.raises(HTTPException) as exc:
+        read_catalog(ADMIN)
+    assert exc.value.status_code == 503

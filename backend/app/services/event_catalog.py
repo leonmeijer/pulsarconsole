@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -13,10 +14,28 @@ class Reader(BaseModel):
     name: str
     module: str
     required: bool
+    observation: Literal["durable", "temporary", "historical"] | None = None
     deadLetterTopic: str | None = None
 
 
+class Quarantined(BaseModel):
+    inventoryHttpStatus: int | None = None
+    topic: str
+    reason: str
+
+
+class Recovery(BaseModel):
+    source: str
+    status: str
+    reviewSubscription: str
+
+
 class Route(BaseModel):
+    inventoryHttpStatus: int | None = None
+    registration: Literal["observed", "bootstrap", "recovery"] | None = None
+    inventoryStatus: Literal["observed", "unreadable"] | None = None
+    deadLetterFor: list[str] = Field(default_factory=list)
+    recovery: Recovery | None = None
     id: str
     topic: str = Field(pattern=r"^persistent://[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+$")
     owner: str
@@ -32,6 +51,10 @@ class Catalog(BaseModel):
     environment: str
     adminUrl: str
     preview: bool
+    inventoryAt: str | None = None
+    tenants: list[str] = Field(default_factory=list)
+    namespaces: list[str] = Field(default_factory=list)
+    quarantine: list[Quarantined] = Field(default_factory=list)
     topics: list[Route]
     schemas: dict[str, dict]
 
@@ -47,6 +70,8 @@ def read_catalog(admin_url: str) -> Catalog | None:
         catalog = Catalog.model_validate_json(body)
         if catalog.preview or len({r.topic for r in catalog.topics}) != len(catalog.topics):
             raise ValueError("Invalid catalog")
+        if any(r.registration and r.schemaId for r in catalog.topics):
+            raise ValueError("Inventory cannot supply a message schema")
         if any(r.schemaId and r.schemaId not in catalog.schemas for r in catalog.topics):
             raise ValueError("Unresolved schema")
     except (OSError, ValueError) as exc:

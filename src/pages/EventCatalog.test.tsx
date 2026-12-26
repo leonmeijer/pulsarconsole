@@ -27,3 +27,22 @@ it("restricts the catalog to administrators", () => {
     render(<EventCatalog/>, {authState:{authRequired:true,user:null}});
     expect(screen.getByText(/Global administrator/)).toBeVisible();
 });
+
+it("keeps inventory observations distinct from required subscriptions and escapes invalid names", async () => {
+    const topic = "persistent://sales/shop/returns";
+    server.use(http.get("*/api/v1/event-catalog", () => HttpResponse.json({
+        environment: "demo", version: "2", digest: "abc", unregistered: [], extraSubscriptions: [],
+        inventoryAt: "2026-12-25T10:00:00Z", tenants: ["sales"], namespaces: ["sales/shop"],
+        quarantine: [{topic: topic + "\u0000", reason: "Invalid name"}],
+        topics: [{id:"inventory/sales/shop/returns", registration: "observed", topic, owner:"Unconfirmed", producers:[],
+            subscriptions:[{name:"temp/reader", module:"Unconfirmed", observation:"temporary", status:"Unknown", required:false}]}],
+    })));
+    render(<EventCatalog/>, {authState:{authRequired:false}});
+    fireEvent.click(await screen.findByText("returns"));
+    expect(screen.getByText(/Inventory · temporary/)).toBeVisible();
+    expect(screen.queryByText(/Produced by/)).toBeNull();
+    expect(screen.getByText(JSON.stringify(topic + "\u0000"))).toBeVisible();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    fireEvent.change(screen.getByRole("combobox"), {target:{value:"Contract"}});
+    expect(screen.getByText(/No matching/)).toBeVisible();
+});

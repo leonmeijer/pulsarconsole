@@ -9,3 +9,5 @@ For topics without a broker-managed schema or saved Console schema, **Send Messa
 Set `GITLAB_URL` to an HTTPS GitLab instance and `EVENT_CATALOG_PROJECT` to a group/project path to enable **Propose change in GitLab**. This link opens the editor for `routes.yaml` on main. The signed-in developer reviews the changes and creates a merge request in GitLab.
 
 A waiting subscription had a backlog and no connected consumer at sampling time. A scaled-down worker can produce this state. Missing and stale observations are reported separately. The catalog never clears subscriptions, applies permissions or provisions topics.
+
+Catalogs can include broker inventory alongside contracts. **Observed** means a topic was listed by the broker. **Bootstrap** identifies topics declared for initialization. **Recovery** covers registered or derived dead-letter targets, which may not have received a message. The inventory timestamp is separate from the latest measurements. Durable, temporary and historical observations do not make a subscription mandatory. Quarantined names are shown escaped without a link or action.

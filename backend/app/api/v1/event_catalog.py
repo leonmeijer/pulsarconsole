@@ -20,6 +20,8 @@ def compare(
         return f"persistent://{sample.tenant}/{sample.namespace}/{sample.topic}"
 
     observed = {uri(t): t.collected_at for t in topics}
+    for entry in catalog.quarantine:
+        observed.pop(entry.topic, None)
     samples = {(uri(s), s.subscription): s for s in subscriptions}
     cutoff = datetime.now(UTC) - timedelta(minutes=5)
     result = catalog.model_dump(exclude={"adminUrl", "preview"})
