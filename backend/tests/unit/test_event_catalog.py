@@ -1,3 +1,4 @@
+import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -81,6 +82,35 @@ def test_unknown_stale_and_waiting_are_distinct():
     sample.collected_at = datetime.now(UTC) - timedelta(hours=1)
     assert reader([sample])["status"] == "Stale"
     assert "backlog" not in reader([sample])
+
+
+def test_shared_service_url_requires_matching_namespace(catalog, monkeypatch):
+    document = json.loads(catalog.read_text())
+    document.update(tenant="demo", environment="demo-system")
+    uri = "persistent://sales/shop/orders" + "-worker-DLQ" * 150
+    document["quarantine"] = [
+        {
+            "topic": "orders(-worker-DLQ)x150",
+            "topicSha256": hashlib.sha256(uri.encode()).hexdigest(),
+            "reason": "DLQ",
+        }
+    ]
+    catalog.write_text(json.dumps(document))
+    for namespace in (None, "other-system"):
+        monkeypatch.setattr(settings, "event_catalog_environment", namespace)
+        with pytest.raises(HTTPException) as exc:
+            read_catalog(ADMIN)
+        assert exc.value.status_code == 503
+    monkeypatch.setattr(settings, "event_catalog_environment", "demo-system")
+    sample = SimpleNamespace(
+        tenant="sales",
+        namespace="shop",
+        topic=uri.rsplit("/", 1)[1],
+        collected_at=datetime.now(UTC),
+    )
+    assert compare(read_catalog(ADMIN), [sample], [])["unregistered"] == []
+    sample.topic += "-other"
+    assert compare(read_catalog(ADMIN), [sample], [])["unregistered"] == [uri + "-other"]
 
 
 @pytest.mark.usefixtures("catalog")

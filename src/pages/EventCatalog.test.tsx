@@ -28,6 +28,19 @@ it("restricts the catalog to administrators", () => {
     expect(screen.getByText(/Global administrator/)).toBeVisible();
 });
 
+it("keeps a large quarantine out of the route list", async () => {
+    server.use(http.get("*/api/v1/event-catalog", () => HttpResponse.json({
+        environment: "demo", version: "2", digest: "abc", unregistered: [], extraSubscriptions: [], topics: [],
+        quarantine: [2,3].map(n => ({topic: "queue(-worker-DLQ)x" + n, reason: "Recursive DLQ"})),
+    })));
+    render(<EventCatalog/>, {authState:{authRequired:false}});
+    const summary = await screen.findByText("Quarantined names (2)");
+    const entry = screen.getByText(/queue.*x2/);
+    expect(entry).not.toBeVisible();
+    fireEvent.click(summary);
+    expect(entry).toBeVisible();
+});
+
 it("keeps inventory observations distinct from required subscriptions and escapes invalid names", async () => {
     const topic = "persistent://sales/shop/returns";
     server.use(http.get("*/api/v1/event-catalog", () => HttpResponse.json({

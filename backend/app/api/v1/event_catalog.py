@@ -1,5 +1,6 @@
 """Compare the active broker's pinned contracts with read-only statistics."""
 
+import hashlib
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Response
@@ -20,8 +21,16 @@ def compare(
         return f"persistent://{sample.tenant}/{sample.namespace}/{sample.topic}"
 
     observed = {uri(t): t.collected_at for t in topics}
+    compact = {e.topicSha256 for e in catalog.quarantine if e.topicSha256}
+    if compact:
+        observed = {
+            t: ts
+            for t, ts in observed.items()
+            if hashlib.sha256(t.encode()).hexdigest() not in compact
+        }
     for entry in catalog.quarantine:
-        observed.pop(entry.topic, None)
+        if not entry.topicSha256:
+            observed.pop(entry.topic, None)
     samples = {(uri(s), s.subscription): s for s in subscriptions}
     cutoff = datetime.now(UTC) - timedelta(minutes=5)
     result = catalog.model_dump(exclude={"adminUrl", "preview"})

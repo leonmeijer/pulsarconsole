@@ -50,6 +50,7 @@ class Settings(BaseSettings):
 
     # Optional event contracts and Backoffice preview provisioning.
     event_catalog_path: str | None = None
+    event_catalog_environment: str | None = None
     event_catalog_project: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)+$")
     gitlab_url: str | None = None
     gitlab_token: str | None = Field(default=None, repr=False)

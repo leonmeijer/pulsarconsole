@@ -71,9 +71,14 @@ function Contracts({ data }: { data: Catalog }) {
             <div className="flex flex-wrap gap-2">{data.namespaces?.map(ns =>
                 <button key={ns} className="text-primary" onClick={() => {setSearch("persistent://" + ns + "/"); setFilter("All");}}>{ns}</button>)}</div>
         </details>}
-        {data.quarantine?.map(entry => <div key={entry.topic} className="panel p-4 text-sm break-all">
-            <strong>Quarantined name</strong> · <code>{JSON.stringify(entry.topic)}</code> · {entry.reason}{entry.inventoryHttpStatus && " HTTP " + entry.inventoryHttpStatus}
-        </div>)}
+        {!!data.quarantine?.length && <details className="panel p-4 text-sm" open={data.quarantine.length === 1}>
+            <summary className="cursor-pointer">Quarantined names ({data.quarantine.length})</summary>
+            <ul className="mt-2 max-h-64 overflow-auto divide-y divide-border">
+                {data.quarantine.map(entry => <li key={entry.topic} className="py-2 break-all">
+                    <code>{JSON.stringify(entry.topic)}</code> · {entry.reason}{entry.inventoryHttpStatus && " HTTP " + entry.inventoryHttpStatus}
+                </li>)}
+            </ul>
+        </details>}
         <section className="panel divide-y divide-border" aria-label="Event contracts">
             {!rows.length && <p className="p-4">No matching contracts.</p>}
             {rows.map(row => <details className="p-4" key={row.id}>

@@ -19,6 +19,7 @@ class Reader(BaseModel):
 
 
 class Quarantined(BaseModel):
+    topicSha256: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
     inventoryHttpStatus: int | None = None
     topic: str
     reason: str
@@ -49,6 +50,7 @@ class Catalog(BaseModel):
     version: str
     digest: str = Field(pattern="^[0-9a-f]{64}$")
     environment: str
+    tenant: str | None = None
     adminUrl: str
     preview: bool
     inventoryAt: str | None = None
@@ -68,6 +70,9 @@ def read_catalog(admin_url: str) -> Catalog | None:
         if len(body) > 1_048_576:
             raise ValueError("Catalog exceeds mount limit")
         catalog = Catalog.model_validate_json(body)
+        expected = settings.event_catalog_environment
+        if (catalog.tenant or expected) and catalog.environment != expected:
+            raise ValueError("Catalog belongs to a different tenant environment")
         if catalog.preview or len({r.topic for r in catalog.topics}) != len(catalog.topics):
             raise ValueError("Invalid catalog")
         if any(r.registration and r.schemaId for r in catalog.topics):
