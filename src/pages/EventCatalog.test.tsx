@@ -13,11 +13,13 @@ it("finds a consumer and opens the subscription in the right namespace", async (
     server.use(http.get("*/api/v1/event-catalog", () => HttpResponse.json({
         environment: "demo", version: "1", digest: "abc", unregistered: [], extraSubscriptions: [],
         topics: [{id:"sales.orders", topic:"persistent://sales/shop/orders", owner:"team", producers:["api"],
-            subscriptions:[{name:"warehouse", module:"stock", status:"Waiting", consumers:0, backlog:42}]}],
+            subscriptions:[{name:"warehouse", module:"stock", status:"Waiting", consumers:0, backlog:42, scalers:["shop/stock-scaler"]}]}],
     })));
     render(<EventCatalog/>, {authState:{authRequired:false}});
     fireEvent.click(await screen.findByText("sales.orders"));
     expect(screen.getByText(/42 pending/)).toBeVisible();
+    fireEvent.change(screen.getByRole("searchbox"), {target:{value:"stock-scaler"}});
+    expect(screen.getByText("KEDA · shop/stock-scaler")).toBeVisible();
     expect(screen.getByRole("link",{name:"warehouse"})).toHaveAttribute("href","/tenants/sales/namespaces/shop/topics/orders/subscription/warehouse");
     fireEvent.change(screen.getByRole("searchbox"), {target:{value:"other"}});
     expect(screen.getByText(/No matching/)).toBeVisible();

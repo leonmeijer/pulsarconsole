@@ -32,6 +32,7 @@ class Recovery(BaseModel):
 
 
 class Route(BaseModel):
+    precreatedSubscription: str | None = None
     inventoryHttpStatus: int | None = None
     registration: Literal["observed", "bootstrap", "recovery"] | None = None
     inventoryStatus: Literal["observed", "unreadable"] | None = None
@@ -46,11 +47,17 @@ class Route(BaseModel):
     schemaId: str | None = None
 
 
+class Trigger(BaseModel):
+    route: str
+    subscription: str
+
+
 class Catalog(BaseModel):
     version: str
     digest: str = Field(pattern="^[0-9a-f]{64}$")
     environment: str
     tenant: str | None = None
+    scalers: dict[str, list[Trigger]] = Field(default_factory=dict)
     adminUrl: str
     preview: bool
     inventoryAt: str | None = None
@@ -77,6 +84,20 @@ def read_catalog(admin_url: str) -> Catalog | None:
             raise ValueError("Invalid catalog")
         if any(r.registration and r.schemaId for r in catalog.topics):
             raise ValueError("Inventory cannot supply a message schema")
+        if catalog.scalers:
+            readers = {
+                (r.id, s.name)
+                for r in catalog.topics
+                if not r.registration
+                for s in r.subscriptions
+                if s.required and not s.observation
+            }
+            if len({r.id for r in catalog.topics}) != len(catalog.topics) or any(
+                (t.route, t.subscription) not in readers
+                for triggers in catalog.scalers.values()
+                for t in triggers
+            ):
+                raise ValueError("Invalid scaler target")
         if any(r.schemaId and r.schemaId not in catalog.schemas for r in catalog.topics):
             raise ValueError("Unresolved schema")
     except (OSError, ValueError) as exc:

@@ -1,5 +1,7 @@
 # Event Catalog
 
+The catalog can map KEDA ScaledObjects to a route ID and a required subscription. Search by scaler name to see which backlog drives it. A configured initial subscription records provisioning intent. It does not imply a consumer is connected.
+
 Mount one tenant's catalog per deployment. For catalogs with a `tenant` field, set `EVENT_CATALOG_ENVIRONMENT` to the exact `environment` value. On Kubernetes, use the Downward API field `metadata.namespace`. The API rejects a missing or different namespace even if two brokers use the same local service URL. Legacy catalogs without a tenant keep the URL check and also enforce the environment when configured.
 
 Mount a generated JSON catalog read-only on the API container and set `EVENT_CATALOG_PATH` to its absolute path. Global administrators can open **Event Catalog** to compare declared producers and subscriptions with measurements from the active broker. The catalog is optional. No broker credentials or message bodies belong in it.

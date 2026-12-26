@@ -84,6 +84,20 @@ def test_unknown_stale_and_waiting_are_distinct():
     assert "backlog" not in reader([sample])
 
 
+def test_scalers_resolve_only_contracted_readers(catalog):
+    document = json.loads(catalog.read_text())
+    target = {"route": "orders", "subscription": "inventory"}
+    document["scalers"] = {"shop/stock": [target]}
+    catalog.write_text(json.dumps(document))
+    result = compare(read_catalog(ADMIN), [], [])
+    assert result["topics"][0]["subscriptions"][0]["scalers"] == ["shop/stock"]
+    target["subscription"] = "other"
+    catalog.write_text(json.dumps(document))
+    with pytest.raises(HTTPException) as exc:
+        read_catalog(ADMIN)
+    assert exc.value.status_code == 503
+
+
 def test_shared_service_url_requires_matching_namespace(catalog, monkeypatch):
     document = json.loads(catalog.read_text())
     document.update(tenant="demo", environment="demo-system")

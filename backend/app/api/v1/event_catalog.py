@@ -33,7 +33,11 @@ def compare(
             observed.pop(entry.topic, None)
     samples = {(uri(s), s.subscription): s for s in subscriptions}
     cutoff = datetime.now(UTC) - timedelta(minutes=5)
-    result = catalog.model_dump(exclude={"adminUrl", "preview"})
+    result = catalog.model_dump(exclude={"adminUrl", "preview", "scalers"})
+    scalers: dict[tuple[str, str], list[str]] = {}
+    for name, triggers in catalog.scalers.items():
+        for trigger in triggers:
+            scalers.setdefault((trigger.route, trigger.subscription), []).append(name)
     if (
         settings.event_catalog_project
         and settings.gitlab_url
@@ -46,6 +50,7 @@ def compare(
         topic = route["topic"]
         route["sampledAt"] = observed.pop(topic, None)
         for sub in route["subscriptions"]:
+            sub["scalers"] = scalers.get((route["id"], sub["name"]), [])
             sample = samples.pop((topic, sub["name"]), None)
             if sample is None:
                 sub["status"] = "Unknown"

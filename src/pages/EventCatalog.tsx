@@ -7,10 +7,12 @@ import api from "@/api/client";
 import { useAuth } from "@/context/AuthContext";
 
 type Reader = {
+    scalers?: string[];
     name: string; module: string; status: "Connected" | "Waiting" | "Idle" | "Unknown" | "Stale";
     observation?: "durable" | "temporary" | "historical"; required: boolean; deadLetterTopic?: string; consumers?: number; backlog?: number; sampledAt?: string;
 };
 type Route = {
+    precreatedSubscription?: string;
     id: string; topic: string; owner: string; producers: string[]; subscriptions: Reader[];
     registration?: "observed" | "bootstrap" | "recovery";
     inventoryHttpStatus?: number; inventoryStatus?: "unreadable" | "observed";
@@ -40,8 +42,8 @@ function Contracts({ data }: { data: Catalog }) {
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState("All");
     const rows = data.topics.filter(row => {
-        const fields = [row.id, row.topic, row.owner, ...row.producers,
-            ...row.subscriptions.flatMap(s => [s.name, s.module])];
+        const fields = [row.id, row.topic, row.owner, row.precreatedSubscription ?? "", ...row.producers,
+            ...row.subscriptions.flatMap(s => [s.name, s.module, ...(s.scalers ?? [])])];
         return fields.some(field => field.toLowerCase().includes(search.trim().toLowerCase()))
             && (filter === "All" || category(row) === filter || (filter === "Unreadable" && row.inventoryStatus === "unreadable") || (filter === "Review" && row.review)
                 || row.subscriptions.some(s => s.status === filter));
@@ -101,6 +103,7 @@ function Contracts({ data }: { data: Catalog }) {
                         {row.recovery.reviewSubscription && " · " + row.recovery.reviewSubscription}</p>}
                     {!row.recovery && row.deadLetterFor?.map(source => <p key={source} className="break-all">Dead letter for {source}</p>)}
                     {row.review && <p>{row.review}</p>}
+                    {row.precreatedSubscription && <p>Configured initial subscription · {row.precreatedSubscription}</p>}
                     {row.subscriptions.map(sub => <div key={sub.name} className="border-l-2 border-border pl-3 break-all">
                         {sub.name.includes("/") ? <code>{sub.name}</code> : <Link className="text-primary" to={topicPath(row.topic) + "/subscription/" + encodeURIComponent(sub.name)}>
                             {sub.name} <ArrowUpRight size={14}/>
@@ -108,6 +111,7 @@ function Contracts({ data }: { data: Catalog }) {
                         <p>{sub.observation ? "Inventory · " + sub.observation : sub.module + (sub.required ? " · Required" : " · Optional")} · {sub.status}
                             {sub.backlog != null && ` · ${sub.backlog.toLocaleString()} pending · ${sub.consumers} consumers`}
                             {sub.sampledAt && " · " + new Date(sub.sampledAt).toLocaleString()}</p>
+                        {!!sub.scalers?.length && <p className="text-muted-foreground">KEDA · {sub.scalers.join(", ")}</p>}
                         {sub.deadLetterTopic && <p className="text-muted-foreground">Dead letter · {sub.deadLetterTopic}</p>}
                     </div>)}
                     {row.schemaId && <details>
