@@ -310,13 +310,20 @@ export interface NamespaceCreate {
 }
 
 // Topic Types
-export interface Topic {
+interface TopicActivity {
+  created_at_ms?: number | null;
+  last_publish_ms?: number | null;
+  properties?: Record<string, string> | null;
+}
+
+export interface Topic extends TopicActivity {
   tenant: string;
   namespace: string;
   name: string;
   full_name: string;
   persistent: boolean;
   producer_count: number;
+  consumer_count?: number | null;
   subscription_count: number;
   storage_size: number;
   backlog_size: number;
@@ -363,7 +370,8 @@ export interface SubscriptionInfo {
   is_blocked: boolean;
 }
 
-export interface TopicDetail {
+export interface TopicDetail extends TopicActivity {
+  subscription_expiration_minutes?: number | null;
   tenant: string;
   namespace: string;
   name: string;

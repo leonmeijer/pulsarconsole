@@ -16,6 +16,7 @@ from app.api.v1 import (
     okd_environments,
     pulsar_auth,
     rbac,
+    scalable_topics,
     search,
     subscriptions,
     tenants,
@@ -39,6 +40,7 @@ router.include_router(knowledge_graph.router)
 router.include_router(tenants.router)
 router.include_router(namespaces.router)
 router.include_router(topics.router)
+router.include_router(scalable_topics.router)
 router.include_router(subscriptions.router)
 router.include_router(messages.router)
 router.include_router(brokers.router)

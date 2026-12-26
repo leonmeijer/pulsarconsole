@@ -1,4 +1,5 @@
 import { SegmentedControl } from "@/vendor/indentia-kit/segmented-control";
+import { isAxiosError } from "axios";
 import TopicSchemaDialog from "@/components/TopicSchemaDialog";
 import MessageComposer from "@/components/MessageComposer";
 import { motion } from "framer-motion";
@@ -556,6 +557,27 @@ const MessageBrowser = forwardRef<MessageBrowserHandle, {
     );
 });
 
+function SlowTopicNotice() {
+    const [visible, setVisible] = useState(false);
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => setVisible(true), 4000);
+        return () => window.clearTimeout(timer);
+    }, []);
+
+    if (!visible) return null;
+
+    return (
+        <div role="status" className="console-warning">
+            <Clock size={18} className="shrink-0" aria-hidden="true" />
+            <div>
+                <p className="font-semibold">Topic data is taking longer than usual</p>
+                <p className="text-sm text-foreground">Pulsar Console is still waiting for a response.</p>
+            </div>
+        </div>
+    );
+}
+
 export default function TopicDetailPage() {
     const { tenant, namespace, topic } = useParams<{ tenant: string; namespace: string; topic: string }>();
     const [search, setSearch] = useSearchParams();
@@ -573,7 +595,6 @@ export default function TopicDetailPage() {
         isAutoRefreshEnabled,
         toggleAutoRefresh,
         refresh,
-        lastRefresh,
     } = useAutoRefresh({
         enabled: !composing,
         interval: 10000, // 10 seconds
@@ -584,8 +605,20 @@ export default function TopicDetailPage() {
     });
 
     const isPaused = !isAutoRefreshEnabled;
-    const { data: topicData, isLoading: topicLoading, refetch: refetchTopic } = useTopic(tenant!, namespace!, topic!, true, isPaused);
-    const { data: subscriptions, isLoading: subsLoading } = useSubscriptions(tenant!, namespace!, topic!, true, isPaused);
+    const topicQuery = useTopic(tenant!, namespace!, topic!, true, isPaused);
+    const subscriptionsQuery = useSubscriptions(tenant!, namespace!, topic!, true, isPaused);
+    const { data: topicData, isLoading: topicLoading, refetch: refetchTopic } = topicQuery;
+    const { data: subscriptions, isLoading: subsLoading } = subscriptionsQuery;
+    const isFetching = topicQuery.isFetching || subscriptionsQuery.isFetching;
+    const failedRequests = [
+        { query: topicQuery, label: "topic details" },
+        { query: subscriptionsQuery, label: "subscriptions" },
+    ].filter(({ query }) => query.isError);
+    const brokerUnavailable = failedRequests.some(({ query: { error } }) =>
+        isAxiosError<{ error?: { code?: string } }>(error) &&
+        error.response?.data?.error?.code === "PULSAR_CONNECTION_ERROR",
+    );
+    const showingStaleData = failedRequests.some(({ query }) => query.data !== undefined);
     const deleteTopic = useDeleteTopic(tenant!, namespace!);
     const truncateTopic = useTruncateTopic(tenant!, namespace!, topic!);
 
@@ -611,8 +644,6 @@ export default function TopicDetailPage() {
             });
         });
     };
-
-    const isLoading = topicLoading || subsLoading;
 
     const handleDelete = async () => {
         try {
@@ -657,10 +688,10 @@ export default function TopicDetailPage() {
                 </div>
                 <div className="flex items-center gap-3">
                     {/* Auto-refresh indicator */}
-                    <div className="flex max-sm:w-full items-center gap-2 text-sm text-muted-foreground">
+                    {topicQuery.dataUpdatedAt > 0 && <div className="flex max-sm:w-full items-center gap-2 text-sm text-muted-foreground">
                         <Clock size={14} />
-                        <span>Updated {formatLastRefresh(lastRefresh)}</span>
-                    </div>
+                        <span>Topic updated {formatLastRefresh(new Date(topicQuery.dataUpdatedAt))}</span>
+                    </div>}
                     <button
                         onClick={toggleAutoRefresh}
                         className={cn(
@@ -674,11 +705,13 @@ export default function TopicDetailPage() {
                         {isAutoRefreshEnabled ? <Pause size={18} /> : <Play size={18} />}
                     </button>
                     <button
+                        type="button"
+                        aria-label="Refresh topic"
                         onClick={refresh}
                         className="p-3 glass rounded-xl hover:bg-white/10 transition-all active:scale-95"
-                        disabled={isLoading}
+                        disabled={isFetching}
                     >
-                        <RefreshCcw size={20} className={isLoading ? "animate-spin" : ""} />
+                        <RefreshCcw size={20} className={isFetching ? "animate-spin" : ""} />
                     </button>
                     <PermissionGate action="write" resourceLevel="topic" resourcePath={`${tenant}/${namespace}/${topic}`}>
                         <button
@@ -727,12 +760,37 @@ export default function TopicDetailPage() {
                 </div>
             </div>
 
+            {failedRequests.length > 0 ? (
+                <div className="console-warning flex-wrap">
+                    <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />
+                    <div role="alert" className="min-w-0 flex-1">
+                        <p className="font-semibold">{brokerUnavailable ? "Pulsar broker unavailable" : "Could not load topic data"}</p>
+                        <p className="text-sm text-foreground">
+                            Could not load {failedRequests.map(({ label }) => label).join(" and ")}.
+                            {showingStaleData && " Showing previously loaded data where available."}
+                        </p>
+                    </div>
+                    <button type="button" onClick={refresh} disabled={isFetching} className="disabled:opacity-50">
+                        {isFetching ? "Retrying…" : "Try again"}
+                    </button>
+                </div>
+            ) : isFetching && <SlowTopicNotice key={resource} />}
+
             {topicLoading ? (
                 <div className="glass h-48 rounded-2xl animate-pulse" />
             ) : topicData && (
                 <>
                     {/* Statistics — combines throughput, summary cards & internal stats. */}
                     <CollapsibleSection title="Statistics" storageKey="statistics" bodyClassName="space-y-6">
+                    <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
+                        {!!topicData.created_at_ms && <span>Created {new Date(topicData.created_at_ms).toLocaleString()}</span>}
+                        {!!topicData.last_publish_ms && <span>Last published {new Date(topicData.last_publish_ms).toLocaleString()}</span>}
+                        {topicData.subscription_expiration_minutes != null &&
+                            <span>Inactive subscription expiry: {topicData.subscription_expiration_minutes === 0
+                                ? "Disabled" : `${topicData.subscription_expiration_minutes.toLocaleString()} min`}</span>}
+                        {Object.entries(topicData.properties ?? {}).map(([key, value]) =>
+                            <code key={key} className="break-all">{key}={value}</code>)}
+                    </div>
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -1009,7 +1067,7 @@ export default function TopicDetailPage() {
 
                     {/* Subscriptions */}
                     <CollapsibleSection
-                        title={<>Subscriptions ({subscriptions?.length || 0})</>}
+                        title={subscriptions ? `Subscriptions (${subscriptions.length})` : "Subscriptions"}
                         storageKey="subscriptions"
                         rightSlot={
                             <Link
@@ -1023,6 +1081,10 @@ export default function TopicDetailPage() {
                     >
                         {subsLoading ? (
                             <div className="glass h-32 rounded-xl animate-pulse" />
+                        ) : subscriptionsQuery.isError && !subscriptions ? (
+                            <div className="glass p-6 rounded-xl text-muted-foreground text-center">
+                                Subscriptions unavailable
+                            </div>
                         ) : !subscriptions?.length ? (
                             <div className="glass p-6 rounded-xl text-muted-foreground text-center">
                                 No subscriptions

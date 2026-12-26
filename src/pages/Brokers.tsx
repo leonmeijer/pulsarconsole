@@ -1,13 +1,28 @@
 import { motion } from "framer-motion";
 import { RefreshCcw, Server, Activity, Cpu, HardDrive, Play, Pause } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import api from "@/api/client";
 import { useBrokers, useClusterInfo } from "@/api/hooks";
 import { formatBytes } from "@/lib/format";
+
+interface BrokerCapabilities {
+    version: string | null;
+    scalable: boolean | null;
+    close_inactive: boolean | null;
+    delete_inactive: boolean | null;
+}
+
+const flag = (value: boolean | null) => value == null ? "Unknown" : value ? "On" : "Off";
 
 export default function BrokersPage() {
     const [isPaused, setIsPaused] = useState(false);
     const { data: brokers, isLoading, refetch } = useBrokers({ paused: isPaused });
     const { data: clusterInfo } = useClusterInfo();
+    const capabilities = useQuery({
+        queryKey: ["brokers", "capabilities"], retry: false,
+        queryFn: async () => (await api.get<BrokerCapabilities>("/api/v1/brokers/capabilities")).data,
+    });
 
     const formatRate = (rate: number) => {
         if (rate >= 1000000) return `${(rate / 1000000).toFixed(1)}M/s`;
@@ -33,7 +48,7 @@ export default function BrokersPage() {
                         {isPaused ? <Play size={20} /> : <Pause size={20} />}
                     </button>
                     <button
-                        onClick={() => refetch()}
+                        onClick={() => { void refetch(); void capabilities.refetch(); }}
                         className="p-3 glass rounded-xl hover:bg-white/10 transition-all active:scale-95"
                         title="Refresh now"
                     >
@@ -41,6 +56,16 @@ export default function BrokersPage() {
                     </button>
                 </div>
             </div>
+
+            {capabilities.data && !capabilities.isError && <section aria-label="Connected broker defaults"
+                className="glass p-4 rounded-xl flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+                <strong>Connected broker · {capabilities.data.version ? `Pulsar ${capabilities.data.version}` : "Version unknown"}</strong>
+                <span>Scalable topics · {flag(capabilities.data.scalable)}</span>
+                <span>Close inactive · {flag(capabilities.data.close_inactive)}</span>
+                <span>Delete inactive · {flag(capabilities.data.delete_inactive)}</span>
+                <p className="text-muted-foreground text-xs w-full">Broker defaults. Topic and namespace policies can override them. Closing keeps stored data.</p>
+            </section>}
+            {capabilities.isError && <p role="status">Broker defaults unavailable.</p>}
 
             {/* Cluster Summary */}
             {clusterInfo && (

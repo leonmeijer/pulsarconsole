@@ -89,7 +89,9 @@ export const mockSubscriptions = [
         topic: 'persistent://public/default/my-topic',
         type: 'Shared',
         msg_backlog: 100,
+        backlog_size: 10000,
         msg_rate_out: 45.2,
+        msg_rate_redeliver: 0,
         msg_throughput_out: 4500,
         msg_rate_expired: 0,
         unacked_messages: 5,
@@ -492,6 +494,9 @@ export const handlers = [
         });
     }),
 
+    http.get(`${API_BASE}/brokers/capabilities`, () => HttpResponse.json({
+        version: "5.0.2", scalable: true, close_inactive: false, delete_inactive: true,
+    })),
     http.get(`${API_BASE}/brokers/cluster`, () => {
         return HttpResponse.json({
             clusters: ['standalone'],

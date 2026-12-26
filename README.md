@@ -73,6 +73,15 @@ The dashboard checks **Pulsar**, **IndentiaDB** and **Scheduler**. If it still s
 | **Topic Management** | Create partitioned/non-partitioned topics, view statistics, configure policies |
 | **Subscription Management** | Monitor backlogs, skip messages, reset cursors, peek at messages |
 
+### Pulsar 4 and 5
+
+Open **Brokers** to check the connected broker's version and its defaults for closing or deleting inactive topics. An unknown setting means the broker did not report it or your account cannot read it.
+
+- **Persistent topics** support dotted names such as `orders.created`. Search for an exact property with `team=sales`. On Pulsar 4.1 and later, sort by **Last published** or filter for topics published to in the last 24 hours with no subscriptions. A separate filter finds topics with backlog and no connected consumers. Open **Statistics** to see available timestamps, properties and the effective inactive subscription expiry on Pulsar 4.2 and later.
+- **Scalable topics** use the [Pulsar 5 scalable topics API](https://pulsar.apache.org/docs/5.0.x/admin-api-scalable-topics/). In a namespace, select **Scalable**, create a topic with an initial segment count and optional properties, then add a **Stream** or **Queue** subscription. Use `team=sales, tier=gold` to match both properties. Select a topic to inspect autoscaling, segment ownership, backlog and uncovered segments.
+
+The scalable view requires access to `/admin/v2/scalable` and a broker with `scalableTopicsEnabled`. Use a v5 client for messaging on `topic://` topics. The Console's message browser, composer, clone and bulk delete actions remain scoped to persistent topics. Switching views never migrates a topic.
+
 ### Message Operations
 | Feature | Description |
 |---------|-------------|

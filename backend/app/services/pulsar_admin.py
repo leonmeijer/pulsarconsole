@@ -496,6 +496,55 @@ class PulsarAdminService:
         )
         return self._handle_response(response, "topic")
 
+    async def list_scalable_topics(self, path: str, properties: list[str]) -> list[str] | None:
+        response = await self._request(
+            "GET", f"/admin/v2/scalable/{path}", params={"property": properties}
+        )
+        if response.status_code in (404, 405):
+            # A disabled or missing API is different from an empty namespace.
+            return None
+        names = self._handle_response(response, "scalable topics")
+        if not isinstance(names, list) or not all(isinstance(n, str) and n.startswith("topic://") for n in names):
+            raise PulsarConnectionError("Invalid scalable topic listing")
+        return names
+
+    async def get_scalable_topic(self, path: str, *, stats: bool = False) -> dict[str, Any]:
+        suffix = "/stats" if stats else ""
+        response = await self._request("GET", f"/admin/v2/scalable/{path}{suffix}")
+        data = self._handle_response(response, "scalable topic")
+        if not isinstance(data, dict):
+            raise PulsarConnectionError("Missing scalable topic response")
+        return data
+
+    async def create_scalable_topic(
+        self, path: str, segments: int, properties: dict[str, str]
+    ) -> None:
+        response = await self._request(
+            "PUT", f"/admin/v2/scalable/{path}", params={"numInitialSegments": segments},
+            json=properties,
+        )
+        self._handle_response(response, "scalable topic")
+        if response.status_code != 204:
+            raise PulsarConnectionError("Broker did not confirm topic creation")
+
+    async def create_scalable_subscription(self, path: str, name: str, kind: str) -> None:
+        response = await self._request(
+            "PUT", f"/admin/v2/scalable/{path}/subscriptions/{name}", params={"type": kind}
+        )
+        self._handle_response(response, "scalable subscription")
+        if response.status_code != 204:
+            raise PulsarConnectionError("Broker did not confirm subscription creation")
+
+    async def get_subscription_expiration(self, topic: str) -> int | None:
+        path = "/".join(quote(part, safe="") for part in topic.removeprefix("persistent://").split("/"))
+        response = await self._request(
+            "GET", f"/admin/v2/persistent/{path}/subscriptionExpirationTime", params={"applied": "true"}
+        )
+        if response.status_code in (404, 405):
+            return None
+        minutes = self._handle_response(response, "subscription expiration")
+        return minutes if type(minutes) is int and minutes >= 0 else None
+
     async def get_topic_properties(self, topic: str) -> dict[str, str]:
         """Get custom properties for a topic."""
         parts = topic.replace("://", "/").split("/")
@@ -893,6 +942,11 @@ class PulsarAdminService:
         """
         response = await self._request("GET", "/admin/v2/brokers/configuration")
         return self._handle_response(response, "configuration")
+
+    async def get_broker_version(self) -> str | None:
+        response = await self._request("GET", "/admin/v2/brokers/version")
+        version = self._handle_response(response, "broker version")
+        return version if isinstance(version, str) and version[:1].isdigit() else None
 
     async def get_broker_runtime_config(self) -> dict[str, Any]:
         """Get broker runtime configuration (effective config)."""

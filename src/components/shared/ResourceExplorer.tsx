@@ -17,6 +17,9 @@ interface Resource extends Partial<TopicMetrics> {
     backlog: number;
     summary: ReactNode;
     details?: ReactNode;
+    properties?: Record<string, string> | null;
+    lastPublish?: number | null;
+    activity?: "unsubscribed" | "disconnected";
     actions: ReactNode;
     deleteAction?: ReactNode;
 }
@@ -68,7 +71,11 @@ export default function ResourceExplorer({ kind, items, loading, failed, retry }
         isFavorite(type, name, tenant, namespace);
     const search = query.trim().toLowerCase();
     const rows = items.filter(row => {
-        if (!row.destination.name.toLowerCase().includes(search)) return false;
+        if (topics && search.includes("=")) {
+            const pair = query.trim();
+            const split = pair.indexOf("=");
+            if (row.properties?.[pair.slice(0, split)] !== pair.slice(split + 1)) return false;
+        } else if (!row.destination.name.toLowerCase().includes(search)) return false;
         if (active.some(({ key, min, max }) => {
             const value = row[key] ?? 0;
             return (min !== undefined && value < min) || (max !== undefined && value > max);
@@ -76,10 +83,12 @@ export default function ResourceExplorer({ kind, items, loading, failed, retry }
         if (filter === "favorites") return pinned(row.destination);
         if (filter === "backlog") return row.backlog > 0;
         if (filter === "active") return row.incoming + row.outgoing > 0;
+        if (topics && (filter === "unsubscribed" || filter === "disconnected")) return row.activity === filter;
         return true;
     }).sort((a, b) => {
         const byName = collator.compare(a.destination.name, b.destination.name);
         if (order === "name-desc") return -byName;
+        if (topics && order === "published") return (b.lastPublish ?? 0) - (a.lastPublish ?? 0) || byName;
         if (sortColumn) {
             const delta = (a[sortColumn.key] ?? 0) - (b[sortColumn.key] ?? 0);
             return (order.endsWith("-asc") ? delta : -delta) || byName;
@@ -126,7 +135,7 @@ export default function ResourceExplorer({ kind, items, loading, failed, retry }
                 </tr></thead>
                 <tbody>{visible.map(row => (
                     <tr key={row.destination.path} data-selected={selection?.selected.has(row.destination.name)}>
-                        <td>{title(row, selection)}</td>
+                        <td>{title(row, selection)}{topics && row.details}</td>
                         {!topics && <td><div className="resource-summary">{row.summary}</div>{row.details}</td>}
                         {columns.map(({ key, label, format }) => {
                             const value = row[key] ?? 0;
@@ -164,17 +173,20 @@ export default function ResourceExplorer({ kind, items, loading, failed, retry }
         <section className="resource-explorer" aria-label={`Browse ${kind}s`}>
             {failed && <p role="alert" className="console-warning">Refresh failed. Showing the last available results.<button onClick={retry}>Retry</button></p>}
             <div className="resource-tools">
-                <SearchField shortcut="" placeholder={`Find ${kind}s…`} value={query} onChange={e => update({ q: e.target.value })} />
+                <SearchField shortcut="" placeholder={topics ? "Find topics or key=value…" : `Find ${kind}s…`} value={query} onChange={e => update({ q: e.target.value })} />
                 <select aria-label="Filter resources" value={filter} onChange={e => update({ filter: e.target.value })}>
                     <option value="all">All {kind}s</option>
                     <option value="favorites">Favorites</option>
                     <option value="backlog">With backlog</option>
                     <option value="active">With traffic</option>
+                    {topics && <option value="unsubscribed">Published in 24h · No subscriptions</option>}
+                    {topics && <option value="disconnected">Backlog · No connected consumers</option>}
                 </select>
                 <select aria-label="Sort resources" value={order} onChange={e => update({ sort: e.target.value })}>
                     <option value="name">Name A–Z</option>
                     <option value="name-desc">Name Z–A</option>
                     <option value="traffic">Highest traffic</option>
+                    {topics && <option value="published">Last published</option>}
                     {columns.flatMap(({ key, label }) => [
                         <option key={key} value={key}>{label} ↓</option>,
                         <option key={key + "-asc"} value={key + "-asc"}>{label} ↑</option>,

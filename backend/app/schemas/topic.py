@@ -68,7 +68,13 @@ class TopicCreate(TopicBase):
     )
 
 
-class TopicResponse(TopicBase, StatsBase):
+class TopicActivity(TopicBase):
+    created_at_ms: int | None = None
+    last_publish_ms: int | None = None
+    properties: dict[str, str] | None = None
+
+
+class TopicResponse(TopicActivity, StatsBase):
     """Topic response schema."""
 
     tenant: str
@@ -77,6 +83,7 @@ class TopicResponse(TopicBase, StatsBase):
     persistent: bool = True
     description: str = ""
     producer_count: int = 0
+    consumer_count: int | None = None
     subscription_count: int = 0
     storage_size: int = 0
     backlog_size: int = 0
@@ -85,7 +92,7 @@ class TopicResponse(TopicBase, StatsBase):
     msg_backlog: int = 0
 
 
-class TopicDetailResponse(TopicBase):
+class TopicDetailResponse(TopicActivity):
     """Detailed topic response with full stats."""
 
     tenant: str
@@ -93,6 +100,7 @@ class TopicDetailResponse(TopicBase):
     full_name: str
     persistent: bool = True
     description: str = ""
+    subscription_expiration_minutes: int | None = None
     stats: TopicStats
     internal_stats: TopicInternalStats
     producers: list[ProducerInfo] = Field(default_factory=list)

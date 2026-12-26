@@ -17,7 +17,21 @@ from app.services.pulsar_admin import PulsarAdminService
 logger = get_logger(__name__)
 
 # Pulsar topic name pattern
-TOPIC_NAME_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]{0,127}$")
+TOPIC_NAME_PATTERN = re.compile(r"[a-zA-Z][a-zA-Z0-9_.-]{0,127}")
+
+
+def topic_activity(stats: dict[str, Any], properties: dict[str, str] | None) -> dict[str, Any]:
+    # A newly loaded topic can report zero before the broker has a timestamp.
+    def timestamp(key: str) -> int | None:
+        value = stats.get(key)
+        return value if type(value) is int and value > 0 else None
+
+    return {
+        "created_at_ms": timestamp("topicCreationTimeStamp"),
+        "last_publish_ms": timestamp("lastPublishTimeStamp"),
+        "description": (properties or {}).get("description", ""),
+        "properties": properties,
+    }
 
 
 class TopicService:
@@ -46,10 +60,10 @@ class TopicService:
                 value=name,
             )
 
-        if not TOPIC_NAME_PATTERN.match(name):
+        if not TOPIC_NAME_PATTERN.fullmatch(name):
             raise ValidationError(
                 "Topic name must start with a letter and contain only "
-                "alphanumeric characters, hyphens, and underscores",
+                "alphanumeric characters, dots, hyphens, and underscores",
                 field="name",
                 value=name,
             )
@@ -81,13 +95,22 @@ class TopicService:
         except Exception:
             return {}
 
-    async def _fetch_topic_description(self, full_name: str) -> str:
-        """Fetch the description property for a topic. Returns empty string on failure."""
+    async def _properties(self, full_name: str) -> dict[str, str] | None:
         try:
             props = await self.pulsar.get_topic_properties(full_name)
-            return props.get("description", "") if isinstance(props, dict) else ""
+            if isinstance(props, dict):
+                return {k: v for k, v in props.items() if isinstance(v, str)}
         except Exception:
-            return ""
+            logger.debug("Topic properties unavailable", topic=full_name)
+        return None
+
+    async def _expiration(self, full_name: str) -> int | None:
+        if full_name.startswith("persistent://"):
+            try:
+                return await self.pulsar.get_subscription_expiration(full_name)
+            except Exception:
+                logger.debug("Subscription expiration unavailable", topic=full_name)
+        return None
 
     async def _fetch_topic_stats(self, full_name: str) -> dict[str, Any]:
         """Fetch stats for a single topic with error handling.
@@ -95,17 +118,19 @@ class TopicService:
         Returns a dict with full_name and stats, or empty stats on failure.
         """
         try:
-            live_stats, description = await asyncio.gather(
+            live_stats, properties = await asyncio.gather(
                 self.pulsar.get_topic_stats(full_name),
-                self._fetch_topic_description(full_name),
+                self._properties(full_name),
             )
-            subscriptions = live_stats.get("subscriptions", {})
+            subscriptions = live_stats["subscriptions"]
+            consumers = [sub.get("consumers") for sub in subscriptions.values()]
             msg_backlog = sum(
                 sub.get("msgBacklog", 0) for sub in subscriptions.values()
             )
             return {
                 "full_name": full_name,
-                "description": description,
+                **topic_activity(live_stats, properties),
+                "consumer_count": sum(map(len, consumers)) if all(isinstance(c, list) for c in consumers) else None,
                 "producer_count": len(live_stats.get("publishers", [])),
                 "subscription_count": len(subscriptions),
                 "msg_in_counter": live_stats.get("msgInCounter", 0),
@@ -193,8 +218,6 @@ class TopicService:
 
             # Get live stats from pre-fetched map
             live_stats = stats_map.get(full_name, {})
-            producer_count = live_stats.get("producer_count", 0)
-            subscription_count = live_stats.get("subscription_count", 0)
 
             # Get cached stats from DB for other metrics
             stats = await self.stats_repo.get_latest_by_topic(
@@ -207,20 +230,15 @@ class TopicService:
                 "name": topic_name,
                 "full_name": full_name,
                 "persistent": parsed.get("persistent", persistent),
-                "producer_count": producer_count,
-                "subscription_count": subscription_count,
                 "msg_rate_in": stats.msg_rate_in if stats else 0,
                 "msg_rate_out": stats.msg_rate_out if stats else 0,
                 "msg_throughput_in": stats.msg_throughput_in if stats else 0,
                 "msg_throughput_out": stats.msg_throughput_out if stats else 0,
                 "storage_size": stats.storage_size if stats else 0,
                 "backlog_size": stats.backlog_size if stats else 0,
-                "msg_in_counter": live_stats.get("msg_in_counter", 0),
-                "msg_out_counter": live_stats.get("msg_out_counter", 0),
-                "msg_backlog": live_stats.get("msg_backlog", 0),
+                **live_stats,
             }
 
-            topic_data["description"] = live_stats.get("description", "")
             topics.append(topic_data)
 
         # Cache result
@@ -245,11 +263,11 @@ class TopicService:
         except NotFoundError:
             raise NotFoundError("topic", full_name)
 
-        internal_stats_result, description = await asyncio.gather(
+        internal_stats, properties, expiration = await asyncio.gather(
             self._safe_internal_stats(full_name),
-            self._fetch_topic_description(full_name),
+            self._properties(full_name),
+            self._expiration(full_name),
         )
-        internal_stats = internal_stats_result
 
         # Get subscriptions
         subscriptions = []
@@ -286,7 +304,8 @@ class TopicService:
             "name": topic,
             "full_name": full_name,
             "persistent": persistent,
-            "description": description,
+            **topic_activity(stats, properties),
+            "subscription_expiration_minutes": expiration,
             "stats": {
                 "msg_rate_in": stats.get("msgRateIn", 0),
                 "msg_rate_out": stats.get("msgRateOut", 0),

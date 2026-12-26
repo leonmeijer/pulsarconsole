@@ -75,6 +75,28 @@ async def overview(user: CurrentApprovedUser, service: BrokerSvc) -> DashboardSn
     return await dashboard_snapshot(Measurements(service.session, service.pulsar.environment_id))
 
 
+@router.get("/capabilities")
+async def broker_capabilities(
+    _user: CurrentApprovedUser, service: BrokerSvc
+) -> dict[str, str | bool | None]:
+    """Report only the connected broker's version and topic defaults."""
+    try:
+        version = await service.pulsar.get_broker_version()
+    except Exception:
+        version = None
+    config = await service.get_runtime_config()
+
+    def flag(key: str) -> bool | None:
+        return {"true": True, "false": False}.get(str(config.get(key)).lower())
+
+    return {
+        "version": version,
+        "scalable": flag("scalableTopicsEnabled"),
+        "close_inactive": flag("brokerCloseInactiveTopicsEnabled"),
+        "delete_inactive": flag("brokerDeleteInactiveTopicsEnabled"),
+    }
+
+
 @router.get("/config/runtime", response_model=BrokerConfigResponse)
 async def get_runtime_config(
     _user: CurrentApprovedUser, service: BrokerSvc

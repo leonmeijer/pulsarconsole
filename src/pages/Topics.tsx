@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Plus, RefreshCcw, Trash2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useTopics, useCreateTopic, useDeleteTopic, useDeleteNamespace } from "@/api/hooks";
 import CloneTopic from "@/components/CloneTopic";
@@ -10,11 +10,37 @@ import ResourceExplorer from "@/components/shared/ResourceExplorer";
 import { PermissionGate, usePermission } from "@/components/auth";
 import { ConfirmDialog } from "@/components/shared";
 import { formatBytes } from "@/lib/format";
+import { SegmentedControl } from "@/vendor/indentia-kit/segmented-control";
+import ScalableTopics from "@/components/ScalableTopics";
+import type { Topic } from "@/api/types";
+
+function activity(topic: Topic, sampledAt: number) {
+    if (topic.subscription_count === 0 && topic.last_publish_ms && topic.last_publish_ms <= sampledAt &&
+        sampledAt - topic.last_publish_ms <= 86_400_000) return "unsubscribed";
+    if (topic.subscription_count > 0 && topic.consumer_count === 0 && topic.msg_backlog > 0) return "disconnected";
+}
 
 export default function TopicsPage() {
+    const { tenant, namespace } = useParams();
+    const [params, setParams] = useSearchParams();
+    const scalable = params.get("kind") === "scalable";
+    return <div className="space-y-4">
+        <SegmentedControl ariaLabel="Topic type" options={["Persistent", "Scalable"]}
+            value={scalable ? "Scalable" : "Persistent"}
+            onChange={value => {
+                const next = new URLSearchParams(params);
+                if (value === "Scalable") next.set("kind", "scalable");
+                else next.delete("kind");
+                setParams(next);
+            }} />
+        {scalable ? <ScalableTopics key={`${tenant}/${namespace}`} tenant={tenant!} namespace={namespace!} /> : <PersistentTopics />}
+    </div>;
+}
+
+function PersistentTopics() {
     const { tenant, namespace } = useParams<{ tenant: string; namespace: string }>();
     const navigate = useNavigate();
-    const { data: topics, isLoading, isError, refetch } = useTopics(tenant!, namespace!);
+    const { data: topics, dataUpdatedAt, isLoading, isError, refetch } = useTopics(tenant!, namespace!);
     const { hasPermission, isLoading: checkingWrite } = usePermission("write", "topic", `${tenant}/${namespace}`);
     const canCreate = hasPermission && !checkingWrite;
     const names = new Set(topics?.map(topic => topic.name));
@@ -181,25 +207,37 @@ export default function TopicsPage() {
             )}
 
             <ResourceExplorer kind="topic" loading={isLoading} failed={isError} retry={refetch}
-                items={(topics ?? []).map(topic => ({
-                    destination: { type: "topic", name: topic.name, tenant, namespace, path: `/tenants/${tenant}/namespaces/${namespace}/topics/${topic.name}` },
-                    summary: <>
-                        <span>{topic.subscription_count} subscriptions</span>
-                        <span>{topic.producer_count} producers</span>
-                        <span>{formatBytes(topic.storage_size)}</span>
-                        <span>{topic.msg_in_counter.toLocaleString()} messages in</span>
-                    </>,
-                    subscriptions: topic.subscription_count,
-                    producers: topic.producer_count,
-                    storage: topic.storage_size,
-                    messages: topic.msg_in_counter,
-                    incoming: topic.msg_rate_in,
-                    outgoing: topic.msg_rate_out,
-                    backlog: topic.msg_backlog,
-                    deleteAction: <DeleteResource kind="topic" name={topic.name} parent={tenant + "/" + namespace}
-                        onDelete={handleDelete} loading={deleteTopic.isPending} />,
-                    actions: canCreate && <CloneTopic topic={topic} names={names} />,
-                }))}
+                items={(topics ?? []).map(topic => {
+                    const state = activity(topic, dataUpdatedAt);
+                    return {
+                        destination: { type: "topic", name: topic.name, tenant, namespace, path: `/tenants/${tenant}/namespaces/${namespace}/topics/${topic.name}` },
+                        properties: topic.properties,
+                        lastPublish: topic.last_publish_ms,
+                        activity: state,
+                        details: <div className="mt-1 text-xs text-muted-foreground">
+                            {!!topic.last_publish_ms && <div>Published {new Date(topic.last_publish_ms).toLocaleString()}</div>}
+                            {state && <div className="text-amber-600 dark:text-amber-400">
+                                {state === "unsubscribed" ? "No subscriptions · Published in 24h" : "Backlog · No connected consumers"}
+                            </div>}
+                        </div>,
+                        summary: <>
+                            <span>{topic.subscription_count} subscriptions</span>
+                            <span>{topic.producer_count} producers</span>
+                            <span>{formatBytes(topic.storage_size)}</span>
+                            <span>{topic.msg_in_counter.toLocaleString()} messages in</span>
+                        </>,
+                        subscriptions: topic.subscription_count,
+                        producers: topic.producer_count,
+                        storage: topic.storage_size,
+                        messages: topic.msg_in_counter,
+                        incoming: topic.msg_rate_in,
+                        outgoing: topic.msg_rate_out,
+                        backlog: topic.msg_backlog,
+                        deleteAction: <DeleteResource kind="topic" name={topic.name} parent={tenant + "/" + namespace}
+                            onDelete={handleDelete} loading={deleteTopic.isPending} />,
+                        actions: canCreate && <CloneTopic topic={topic} names={names} />,
+                    };
+                })}
             />
         </div>
     );

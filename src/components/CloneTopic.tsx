@@ -14,7 +14,7 @@ interface Props {
 }
 
 function suggestName(source: string, names: Set<string>) {
-    const base = source.replace(/[^a-zA-Z0-9_-]/g, "-").replace(/^(?=[^a-zA-Z])/, "topic-");
+    const base = source.replace(/[^a-zA-Z0-9_.-]/g, "-").replace(/^(?=[^a-zA-Z])/, "topic-");
     for (let i = 1; ; i++) {
         const suffix = i === 1 ? "-copy" : `-copy-${i}`;
         const name = base.slice(0, 128 - suffix.length) + suffix;
@@ -61,8 +61,8 @@ function CloneForm({ topic, names, busy, setBusy, close }: Props & {
     const [error, setError] = useState("");
     const target = name.trim();
     const invalid = names.has(target) ? "A topic with this name already exists." :
-        !/^[a-zA-Z][a-zA-Z0-9_-]{0,127}$/.test(target) ?
-            "Start with a letter and use only letters, numbers, hyphens and underscores." : "";
+        !/^[a-zA-Z][a-zA-Z0-9_.-]{0,127}$/.test(target) ?
+            "Start with a letter and use only letters, numbers, dots, hyphens and underscores." : "";
 
     const settings = useQuery({
         queryKey: ["clone-topic", tenant, namespace, source, persistent],

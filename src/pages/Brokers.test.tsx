@@ -3,6 +3,13 @@ import { render, screen, waitFor } from '@/test/test-utils';
 import BrokersPage from './Brokers';
 
 describe('BrokersPage', () => {
+    it('distinguishes closing inactive topics from deleting them', async () => {
+        render(<BrokersPage />);
+        expect(await screen.findByText(/Connected broker · Pulsar 5.0.2/)).toBeVisible();
+        expect(screen.getByText('Close inactive · Off')).toBeVisible();
+        expect(screen.getByText('Delete inactive · On')).toBeVisible();
+    });
+
     it('renders page title', () => {
         render(<BrokersPage />);
 
