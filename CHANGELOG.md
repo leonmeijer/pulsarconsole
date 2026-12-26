@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.0](https://github.com/leonmeijer/pulsarconsole/compare/v2.2.0...v2.3.0) (2026-12-26)
+
+
+### Features
+
+* **topics:** add sortable columns, range filters and bulk deletion ([c0319be](https://github.com/leonmeijer/pulsarconsole/commit/c0319be3feabc8052a080733e3dd9aaf0a33f7f2))
+* **topics:** clone topic partitions and optionally copy the saved JSON schema ([f02014f](https://github.com/leonmeijer/pulsarconsole/commit/f02014f061c3eccba5ee250d92643b3a803b7a46))
+
 ## [2.2.0](https://github.com/leonmeijer/pulsarconsole/compare/v1.8.0...v2.2.0) (2026-12-24)
 
 ### Upgrading from 1.x
